@@ -104,7 +104,7 @@ Open `/admin/` over HTTPS using the operator login. The console shows masked pay
 
 The pool fee starts at 0%. Each change is recorded in integer basis points and applies to shares accepted after the saved sequence boundary. The public `GET /v1/fee` path reports the current rate. Set the rate in the console. Changes do not alter earlier shares or existing frozen allocations.
 
-On a self-hosted installation, stage the operator files in `/opt/siworld-pool/ops-current` and provision a separate randomly generated operator password. Store its lowercase SHA-256 digest in the root-controlled file `/etc/siworld-pool-admin/admin-password.sha256`. Enable the supplied admin unit after starting the gateway and verify its loopback health before applying the pool's Caddy site configuration.
+On a self-hosted installation, stage the operator files in `/opt/siworld-pool/ops-current` and provision a separate randomly generated operator password. Store its lowercase SHA-256 digest in `/etc/siworld-pool-admin/admin-password.sha256` with owner `siworldpool` and mode `0400`. Keep its directory owned by root with group `siworldpool` and mode `0710`. Enable the supplied admin unit after starting the gateway and verify its loopback health before applying the pool's Caddy site configuration.
 
 ## Settlement preview
 
