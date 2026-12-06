@@ -49,7 +49,7 @@ libcrux-ml-dsa = { version = "0.0.11", default-features = false, features = ["ml
 futures = "0.3"
 libp2p = { version = "0.57.1", default-features = false, features = ["tokio", "tcp", "dns", "noise", "yamux", "request-response", "macros"] }
 primitive-types = { version = "0.14", default-features = false }
-redb = "4.4"
+redb = "5.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
