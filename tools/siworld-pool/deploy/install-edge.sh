@@ -26,12 +26,12 @@ mkdir -m 0755 "$staging/public" "$staging/siworld-pool-miner-linux-amd64"
 miner=$staging/siworld-pool-miner-linux-amd64
 install -m 755 "$release/bin/siworld-pool-hash" "$miner/siworld-pool-hash"
 install -m 755 "$release/deploy/start-miner.sh" "$miner/start.sh"
-install -m 644 "$release/mine.py" "$release/pool.py" "$build/src/LICENSE" "$miner/"
+install -m 644 "$release/mine.py" "$release/pool.py" "$release/fees.py" "$build/src/LICENSE" "$miner/"
 install -m 644 "$build/src/NOTICE" "$miner/NOTICE"
 install -m 644 "$build/src/crates/randomx-pow/vendor/randomx/LICENSE" "$miner/LICENSE-RANDOMX"
 (
     cd "$miner"
-    sha256sum start.sh mine.py pool.py siworld-pool-hash LICENSE NOTICE LICENSE-RANDOMX > SHA256SUMS
+    sha256sum start.sh mine.py pool.py fees.py siworld-pool-hash LICENSE NOTICE LICENSE-RANDOMX > SHA256SUMS
 )
 tar -C "$staging" -czf "$staging/public/siworld-pool-miner-linux-amd64.tar.gz" siworld-pool-miner-linux-amd64
 install -m 644 "$release/deploy/index.html" "$staging/public/index.html"
@@ -42,7 +42,7 @@ docker run --rm --network none \
     --volume "$staging/public:/srv/siworld-pool/public:ro" \
     --entrypoint /usr/sbin/nginx "$image" -t
 mv "$staging/public" /srv/siworld-pool/public
-rm -f "$miner/start.sh" "$miner/mine.py" "$miner/pool.py" "$miner/siworld-pool-hash" \
+rm -f "$miner/start.sh" "$miner/mine.py" "$miner/pool.py" "$miner/fees.py" "$miner/siworld-pool-hash" \
     "$miner/LICENSE" "$miner/NOTICE" "$miner/LICENSE-RANDOMX" "$miner/SHA256SUMS"
 rmdir "$miner"
 

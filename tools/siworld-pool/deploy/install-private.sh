@@ -37,7 +37,7 @@ node_unit=siworld-pool-node.service
 gateway_unit=siworld-pool-gateway.service
 units="$node_unit $gateway_unit"
 binaries="siworld-eng2-node siworld-pool-hash siworld-address"
-programs="pool.py settle.py mine.py"
+programs="pool.py fees.py settle.py mine.py admin.py"
 private="genesis.bin resident.json recipient.bin peer-1.json peer-2.json"
 deploy_scripts="stop-node.sh"
 deploy_assets="$units"
@@ -48,7 +48,7 @@ for file in install-edge.sh publish-edge.sh start-miner.sh; do
         deploy_scripts="$deploy_scripts $file"
     fi
 done
-for file in index.html nginx.conf pool-hero.webp site.caddy; do
+for file in index.html nginx.conf pool-hero.webp site.caddy admin.html siworld-pool-admin.service; do
     if [ -e "$bundle/deploy/$file" ] || [ -L "$bundle/deploy/$file" ]; then
         deploy_assets="$deploy_assets $file"
     fi

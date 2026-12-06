@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101110">
+  <meta name="robots" content="noindex, nofollow">
+  <title>矿池管理 · SIWORLD</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101110;
+      --surface: #191b18;
+      --inset: #131512;
+      --line: #343730;
+      --text: #f5f3e9;
+      --dim: #b9bdb1;
+      --quiet: #a2a999;
+      --accent: #d3f76a;
+      --accent-ink: #182108;
+      --warning: #ffd29a;
+      --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: var(--sans);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--text); background: var(--bg); font-size: .94rem; line-height: 1.55; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1, h2 { line-height: 1.2; }
+    a { color: inherit; text-underline-offset: .25em; }
+    a:hover { color: var(--accent); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled, input:disabled { cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    ::selection { color: var(--accent-ink); background: var(--accent); }
+    .wrap { width: min(calc(100% - 64px), 1160px); margin-inline: auto; }
+    .mono, .number { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--quiet); }
+    .sr-only, .skip:not(:focus) {
+      position: absolute; inline-size: 1px; block-size: 1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .skip:focus { position: absolute; z-index: 1; padding: .5rem 1rem; color: var(--accent-ink); background: var(--accent); }
+    .masthead { border-bottom: 1px solid var(--line); }
+    .masthead .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 740; letter-spacing: .055em; }
+    .chip { display: grid; place-items: center; width: 23px; height: 23px; color: var(--accent); border: 1px solid; border-radius: 5px; background: #26301c; }
+    .chip::after { content: ""; width: 9px; height: 9px; border: 1px solid; border-radius: 2px; }
+    .public-link { padding: .55rem 0; color: var(--dim); font-size: .84rem; }
+    main { padding-block: clamp(30px, 5vw, 60px); }
+    .overview-head { display: flex; align-items: end; justify-content: space-between; gap: 16px 22px; margin-bottom: 26px; }
+    .overview-head h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.045em; }
+    .overview-head p { margin-top: .4rem; color: var(--quiet); font-size: .84rem; }
+    .overview-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 10px 18px; }
+    .sync { color: var(--dim); font-size: .8rem; text-align: right; }
+    .sync time { white-space: nowrap; }
+    .button {
+      min-height: 42px; padding: .45rem .85rem; border: 1px solid var(--line);
+      border-radius: 6px; color: var(--text); background: var(--inset);
+      font-weight: 650; white-space: nowrap;
+    }
+    .button:hover:not(:disabled) { border-color: var(--quiet); }
+    .button:disabled { color: var(--quiet); opacity: .65; }
+    .primary { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
+    .primary:hover:not(:disabled) { border-color: #e2fa99; background: #e2fa99; }
+    .primary:disabled { border-color: var(--line); color: var(--quiet); background: #272c24; }
+    .overview { display: grid; grid-template-columns: 1.18fr 1fr; gap: 16px; align-items: stretch; }
+    .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    .overview .panel { padding: clamp(17px, 2.7vw, 31px); }
+    .panel h2 { font-size: clamp(1.06rem, 2vw, 1.28rem); letter-spacing: -.018em; }
+    .panel-caption { margin-top: .38rem; color: var(--quiet); font-size: .83rem; }
+    .fee-metric, .activity-metric { margin: .72rem 0 0; font-size: clamp(2.1rem, 4.5vw, 3.25rem); font-weight: 680; line-height: 1.14; letter-spacing: -.055em; }
+    .activity-metric { color: var(--accent); }
+    .activity-metric > span { color: var(--quiet); font-size: .55em; font-weight: 550; }
+    .activity-detail { margin-top: .32rem; color: var(--dim); font-size: .85rem; }
+    progress { display: block; width: 100%; height: 8px; margin: 1.25rem 0 .82rem; appearance: none; border: 0; border-radius: 5px; color: var(--accent); background: #353a30; accent-color: var(--accent); }
+    progress::-webkit-progress-bar { background: #353a30; border-radius: 5px; }
+    progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
+    progress::-moz-progress-bar { background: var(--accent); border-radius: 5px; }
+    .fee-meta { color: var(--quiet); font-size: .8rem; margin-top: .4rem; }
+    .fee-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .43rem .65rem; align-items: end; margin-top: 1.12rem; }
+    .fee-form label { grid-column: 1 / -1; color: var(--text); font-size: .84rem; font-weight: 650; }
+    .fee-field { display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); }
+    .fee-field:focus-within { border-color: var(--accent); }
+    .fee-field:has([aria-invalid="true"]) { border-color: var(--warning); }
+    .fee-field input { min-width: 0; width: 100%; min-height: 41px; padding: .45rem .72rem; border: 0; border-radius: 6px; color: var(--text); background: transparent; font-size: 1rem; }
+    .fee-field input:focus-visible { outline-offset: 0; }
+    .fee-field input:disabled { color: var(--quiet); }
+    .unit { padding-right: .7rem; color: var(--quiet); }
+    .message { margin-top: .62rem; color: var(--dim); font-size: .83rem; }
+    .message:empty { display: none; }
+    .warning { color: var(--warning); }
+    #read-message { margin-block: -.6rem 1rem; }
+    .roster { overflow: hidden; margin-top: 16px; }
+    .roster-title { padding: 19px clamp(17px, 2.7vw, 31px); }
+    .miner-table { width: 100%; border-spacing: 0; }
+    .miner-table th, .miner-table td { padding: 12px 12px; text-align: left; }
+    .miner-table th:first-child, .miner-table td:first-child { padding-left: clamp(17px, 2.7vw, 31px); }
+    .miner-table th:last-child, .miner-table td:last-child { padding-right: clamp(17px, 2.7vw, 31px); }
+    .miner-table th { border-block: 1px solid var(--line); background: var(--inset); color: var(--dim); font-size: .78rem; font-weight: 640; white-space: nowrap; }
+    .miner-table td { border-bottom: 1px solid var(--line); color: var(--dim); font-size: .84rem; white-space: nowrap; }
+    .miner-table td.address, .miner-table td.shares { color: var(--text); }
+    .miner-table .shares { text-align: right; }
+    .status { display: inline-flex; align-items: center; gap: .48rem; }
+    .status::before { content: ""; width: 7px; height: 7px; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; }
+    .status.active { color: var(--accent); }
+    .status.active::before { background: currentColor; }
+    .status.unknown { color: var(--quiet); }
+    .status.unknown::before { border-style: dashed; }
+    .mobile-label { display: none; }
+    .empty { padding: 30px clamp(17px, 2.7vw, 31px); color: var(--dim); border-bottom: 1px solid var(--line); }
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px clamp(17px, 2.7vw, 31px); font-size: .83rem; color: var(--dim); }
+    .pagination-controls { display: flex; gap: 7px; }
+    .pagination .button { min-height: 36px; font-size: .8rem; }
+    @media (max-width: 780px) {
+      .wrap { width: calc(100% - 36px); }
+      .miner-table th, .miner-table td { padding-inline: 10px; }
+      .miner-table td { font-size: .78rem; }
+    }
+    @media (max-width: 660px) {
+      .overview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .overview-head { align-items: start; flex-direction: column; gap: 11px; margin-bottom: 15px; }
+      .overview-actions { justify-content: start; width: 100%; gap: 10px; }
+      .sync { text-align: left; }
+      .overview .panel { padding: 18px; }
+      .roster { margin-top: 12px; }
+      .miner-table, .miner-table tbody { display: block; }
+      .miner-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+      .miner-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 10px; row-gap: 5px; padding: 11px 16px; border-top: 1px solid var(--line); }
+      .miner-table tbody td { display: block; padding: 0; border: 0; }
+      .miner-table tbody td:first-child, .miner-table tbody td:last-child { padding: 0; }
+      .miner-table td.address { grid-column: 1 / 4; grid-row: 1; white-space: normal; overflow-wrap: anywhere; }
+      .miner-table td.state { grid-column: 4; grid-row: 1; text-align: right; }
+      .miner-table td.shares { grid-column: 1 / -1; text-align: left; }
+      .miner-table td.last-job { grid-column: 1 / 3; }
+      .miner-table td.last-share { grid-column: 3 / 5; }
+      .miner-table td.last-job, .miner-table td.last-share { min-width: 0; white-space: normal; }
+      .mobile-label { display: block; margin-top: .22rem; font: .72rem var(--sans); color: var(--quiet); }
+      .miner-table .shares .mobile-label { display: inline; margin-right: .5rem; }
+      .pagination { border-top: 1px solid var(--line); }
+      .pagination .button { min-height: 40px; }
+    }
+    @media (max-width: 360px) {
+      .wrap { width: calc(100% - 24px); }
+      .overview .panel, .roster-title, .pagination { padding-inline: 13px; }
+      .miner-table tbody tr { padding-inline: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip">跳到管理内容</a>
+  <header class="masthead">
+    <div class="wrap">
+      <span class="brand"><span class="chip" aria-hidden="true"></span>SIWORLD <span class="muted">公测矿池</span></span>
+      <a href="/" class="public-link">矿池首页</a>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <div class="overview-head">
+      <div>
+        <h1>矿池管理</h1>
+        <p>矿工状态每 20 秒自动刷新</p>
+      </div>
+      <div class="overview-actions">
+        <p class="sync">数据时间 <time class="mono" id="server-time">—</time><br>本地时区 <span id="timezone">—</span></p>
+        <button class="button" id="refresh" type="button" disabled>刷新状态</button>
+      </div>
+    </div>
+    <p id="read-message" class="message warning" role="status"></p>
+
+    <div class="overview">
+      <section class="panel" aria-labelledby="fee-title">
+        <h2 id="fee-title">当前矿池费率</h2>
+        <p id="current-fee" class="fee-metric number">—</p>
+        <p class="fee-meta" id="fee-meta"></p>
+        <form class="fee-form" id="fee-form" novalidate>
+          <label for="new-fee">新费率</label>
+          <div class="fee-field">
+            <input type="text" id="new-fee" class="mono" inputmode="decimal" autocomplete="off" maxlength="6" aria-describedby="fee-rule fee-format" disabled>
+            <span class="unit" aria-hidden="true">%</span>
+          </div>
+          <button class="button primary" id="save-fee" type="submit" disabled>保存费率</button>
+        </form>
+        <p class="message" id="fee-rule">新费率适用于设置之后被接受的份额</p>
+        <p class="sr-only" id="fee-format">输入 0 到 100 之间的百分比，最多两位小数。</p>
+        <p class="message warning" id="fee-validation" hidden>请输入 0 到 100 之间的数字，最多两位小数。</p>
+        <p class="message" id="fee-message" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="activity-title">
+        <h2 id="activity-title">近期活跃矿工</h2>
+        <p class="activity-metric number"><strong id="active">—</strong><span> / <span id="total">—</span></span></p>
+        <p class="activity-detail">活跃矿工 / 已记录矿工</p>
+        <progress id="activity-progress" aria-label="活跃矿工占比" hidden></progress>
+        <p class="panel-caption" id="activity-window">领取任务或提交有效份额都会更新活动状态。</p>
+      </section>
+    </div>
+
+    <section class="panel roster" aria-labelledby="roster-title" id="roster">
+      <div class="roster-title">
+        <h2 id="roster-title">矿工列表</h2>
+        <p class="panel-caption">状态来自矿池收到的活动记录。</p>
+      </div>
+      <table class="miner-table" id="miner-table" aria-labelledby="roster-title" role="table" hidden>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">收款地址</th>
+            <th scope="col" role="columnheader">状态</th>
+            <th scope="col" role="columnheader" class="shares">有效份额</th>
+            <th scope="col" role="columnheader">最近领任务</th>
+            <th scope="col" role="columnheader">最近提交份额</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup" id="miner-rows"></tbody>
+      </table>
+      <p id="empty" class="empty" role="status">正在读取矿工状态…</p>
+      <nav class="pagination" aria-label="矿工列表分页">
+        <span id="page-label" aria-live="polite">—</span>
+        <div class="pagination-controls">
+          <button id="prev" class="button" type="button" disabled>上一页</button>
+          <button id="next" class="button" type="button" disabled>下一页</button>
+        </div>
+      </nav>
+    </section>
+    <noscript><p class="message warning">请启用 JavaScript 后使用管理功能。</p></noscript>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const form = byId('fee-form');
+    const input = byId('new-fee');
+    const save = byId('save-fee');
+    const refresh = byId('refresh');
+    const previous = byId('prev');
+    const next = byId('next');
+    const empty = byId('empty');
+    const table = byId('miner-table');
+    const rows = byId('miner-rows');
+    const feeMessage = byId('fee-message');
+    const readMessage = byId('read-message');
+    const timeFormat = new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    });
+    const numberFormat = new Intl.NumberFormat('zh-CN');
+    byId('timezone').textContent = timeFormat.resolvedOptions().timeZone;
+    let fee;
+    let page = 1;
+    let pages = 1;
+    let loading = false;
+    let saving = false;
+    let readOK = false;
+    let refreshRequired = false;
+
+    function count(value) {
+      return Number.isSafeInteger(value) && value >= 0;
+    }
+
+    function feeValid(value) {
+      return value && count(value.bps) && value.bps <= 10000
+        && count(value.revision) && count(value.effective_after_sequence);
+    }
+
+    function feePercent(value) {
+      return (value / 100).toFixed(2);
+    }
+
+    function formatTime(seconds) {
+      const time = new Date(seconds * 1000);
+      return Number.isSafeInteger(seconds) && seconds > 0 && !Number.isNaN(time.getTime()) ? timeFormat.format(time) : '—';
+    }
+
+    function draftBps() {
+      const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(input.value.trim());
+      if (!match) return null;
+      const bps = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+      return bps <= 10000 ? bps : null;
+    }
+
+    function controls() {
+      const readBlocked = loading || saving;
+      const editBlocked = !readOK || saving || refreshRequired;
+      const bps = draftBps();
+      const invalid = !editBlocked && input.value.trim() !== '' && bps === null;
+      refresh.disabled = readBlocked;
+      previous.disabled = readBlocked || !readOK || page <= 1;
+      next.disabled = readBlocked || !readOK || page >= pages;
+      input.disabled = editBlocked;
+      save.disabled = readBlocked || editBlocked || bps === null || bps === fee?.bps;
+      input.setAttribute('aria-invalid', String(invalid));
+      byId('fee-validation').hidden = !invalid;
+      save.textContent = saving ? '正在保存…' : '保存费率';
+    }
+
+    function warnFee(message) {
+      refreshRequired = true;
+      feeMessage.textContent = message;
+      feeMessage.classList.add('warning');
+    }
+
+    function displayFee(value, replaceDraft = false) {
+      const edited = fee && input.value !== feePercent(fee.bps);
+      if (edited && fee.revision !== value.revision && !replaceDraft && !refreshRequired) {
+        warnFee('其他操作已更新费率。请刷新状态，核对当前费率后重新输入。');
+      }
+      fee = value;
+      if (replaceDraft || !edited) input.value = feePercent(fee.bps);
+      byId('current-fee').textContent = feePercent(fee.bps) + '%';
+      const boundary = numberFormat.format(fee.effective_after_sequence);
+      byId('fee-meta').textContent = '生效边界：份额序号 > ' + boundary + ' · 更新于 ' + formatTime(fee.updated_at);
+    }
+
+    function maskedAddress(value) {
+      if (typeof value !== 'string') return '—';
+      const masked = /^(sivf1[a-z0-9]{7})(?:…|\.\.\.)([a-z0-9]{10})$/.exec(value);
+      if (masked) return masked[1] + '…' + masked[2];
+      return /^sivf1[a-z0-9]{18,}$/.test(value) ? value.slice(0, 12) + '…' + value.slice(-10) : '—';
+    }
+
+    function makeRow(miner) {
+      const active = miner.status === 'active';
+      const inactive = miner.status === 'inactive';
+      const state = active ? '活跃' : inactive ? '不活跃' : '未知';
+      const stateClass = active ? 'active' : inactive ? 'inactive' : 'unknown';
+      const values = [
+        ['address mono', '', maskedAddress(miner.address)],
+        ['state', '', state],
+        ['shares number', '有效份额', count(miner.share_count) ? numberFormat.format(miner.share_count) : '—'],
+        ['last-job mono', '最近领任务', formatTime(miner.last_job_at)],
+        ['last-share mono', '最近提交份额', formatTime(miner.last_share_at)],
+      ];
+      const row = document.createElement('tr');
+      row.setAttribute('role', 'row');
+      for (const [className, label, value] of values) {
+        const cell = document.createElement('td');
+        cell.setAttribute('role', 'cell');
+        cell.className = className;
+        if (label) {
+          const mobileLabel = document.createElement('span');
+          mobileLabel.className = 'mobile-label';
+          mobileLabel.setAttribute('aria-hidden', 'true');
+          mobileLabel.textContent = label;
+          cell.append(mobileLabel);
+        }
+        const text = document.createElement('span');
+        if (className === 'state') text.className = 'status ' + stateClass;
+        text.textContent = value;
+        cell.append(text);
+        row.append(cell);
+      }
+      return row;
+    }
+
+    function displayStatus(data, replaceDraft) {
+      displayFee(data.fee, replaceDraft);
+      const { counts } = data;
+      page = data.page;
+      pages = Math.max(1, Math.ceil(counts.total / data.page_size));
+      byId('active').textContent = numberFormat.format(counts.active);
+      byId('total').textContent = numberFormat.format(counts.total);
+      const progress = byId('activity-progress');
+      progress.hidden = counts.total === 0;
+      progress.max = Math.max(1, counts.total);
+      progress.value = counts.active;
+      byId('server-time').textContent = formatTime(data.server_time);
+      const minutes = data.activity_window_seconds / 60;
+      byId('activity-window').textContent = '最近 ' + numberFormat.format(minutes) + ' 分钟内领取过任务或提交过有效份额。';
+      rows.replaceChildren(...data.miners.map(makeRow));
+      table.hidden = data.miners.length === 0;
+      empty.hidden = !table.hidden;
+      empty.textContent = counts.total === 0 ? '还没有矿工领取任务。' : '这页暂无矿工记录。';
+      const pageLabel = '第 ' + page + ' / ' + pages + ' 页';
+      if (byId('page-label').textContent !== pageLabel) byId('page-label').textContent = pageLabel;
+    }
+
+    async function loadStatus(target = page, manual = false) {
+      if (loading || saving) return;
+      loading = true;
+      controls();
+      try {
+        const response = await fetch('/admin/api/status?page=' + target, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error('status');
+        const data = await response.json();
+        if (!feeValid(data.fee) || !data.counts || !count(data.counts.active) || !count(data.counts.total)
+          || data.counts.active > data.counts.total || !count(data.activity_window_seconds)
+          || !count(data.page) || data.page < 1 || !count(data.page_size) || data.page_size < 1
+          || !Array.isArray(data.miners) || data.miners.some(miner => !miner || typeof miner !== 'object')) {
+          throw new Error('invalid status');
+        }
+        const reset = manual && refreshRequired;
+        displayStatus(data, reset);
+        if (reset) {
+          refreshRequired = false;
+          feeMessage.textContent = '已读取最新费率。请核对后重新输入。';
+          feeMessage.classList.remove('warning');
+        }
+        readOK = true;
+        readMessage.textContent = '';
+      } catch {
+        readOK = false;
+        readMessage.textContent = fee ? '暂时无法读取状态。当前显示上次数据，请刷新重试。' : '暂时无法读取状态。请刷新重试。';
+        if (!fee) empty.textContent = '暂时无法显示矿工列表。';
+      } finally {
+        loading = false;
+        controls();
+      }
+    }
+
+    input.addEventListener('input', controls);
+    refresh.addEventListener('click', () => loadStatus(page, true));
+    previous.addEventListener('click', () => loadStatus(page - 1));
+    next.addEventListener('click', () => loadStatus(page + 1));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      const bps = draftBps();
+      const expected_revision = fee.revision;
+      saving = true;
+      feeMessage.textContent = '';
+      controls();
+      try {
+        const response = await fetch('/admin/api/fee', {
+          method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
+          headers: { 'Content-Type': 'application/json', 'X-SIWORLD-Admin': '1' },
+          body: JSON.stringify({ bps, expected_revision }),
+        });
+        if (response.status === 409) {
+          warnFee('其他操作已更新费率。请刷新状态，核对当前费率后重新输入。');
+          return;
+        }
+        if (!response.ok) throw new Error('fee');
+        const data = await response.json();
+        if (!feeValid(data.fee) || data.fee.bps !== bps || data.fee.revision <= expected_revision) throw new Error('invalid fee');
+        displayFee(data.fee, true);
+        feeMessage.classList.remove('warning');
+        feeMessage.textContent = '费率已更新。';
+      } catch {
+        warnFee('暂时无法确认费率是否保存。请刷新状态，核对当前费率后重试。');
+      } finally {
+        saving = false;
+        controls();
+      }
+    });
+
+    loadStatus();
+    setInterval(() => {
+      if (!document.hidden) loadStatus();
+    }, 20000);
+  </script>
+</body>
+</html>

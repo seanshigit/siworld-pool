@@ -408,7 +408,7 @@ cd siworld-pool-miner
       </details>
       <details>
         <summary>公测奖励怎么分配？ <span class="toggle" aria-hidden="true"></span></summary>
-        <p>矿池按每轮有效份额的工作量计算分配。奖励达到链上成熟高度并受有效签名检查点覆盖后，运营方核对奖励与份额记录。</p>
+        <p>当前矿池费率为 <strong id="pool-fee">暂未读取</strong>。每份有效份额采用被接受时的费率。矿池按每轮份额的工作量分配扣除池费后的奖励，奖励成熟并受有效签名检查点覆盖后由运营方核对。</p>
       </details>
       <details>
         <summary>如何确认下载包完整？ <span class="toggle" aria-hidden="true"></span></summary>
@@ -434,6 +434,17 @@ cd siworld-pool-miner
 </footer>
 
 <script>
+  const poolFee = document.getElementById('pool-fee');
+  fetch('/v1/fee', { cache: 'no-store' }).then((response) => {
+    if (!response.ok) throw new Error('Fee unavailable');
+    return response.json();
+  }).then(({ bps }) => {
+    if (!Number.isInteger(bps) || bps < 0 || bps > 10000) throw new Error('Invalid fee');
+    poolFee.textContent = new Intl.NumberFormat('zh-CN', {
+      style: 'percent', maximumFractionDigits: 2
+    }).format(bps / 10000);
+  }).catch(() => { poolFee.textContent = '暂不可查询'; });
+
   const tabList = document.querySelector('.device-tabs');
   const tabs = Array.from(tabList.querySelectorAll('button'));
   const deviceData = navigator.userAgentData;

@@ -12,6 +12,7 @@ curl --silent --show-error --fail --max-time 5 http://127.0.0.1:3834/healthz
 [ "$(systemctl is-active caddy)" = active ]
 [ "$(systemctl is-active siworld-pool-node)" = active ]
 [ "$(systemctl is-active siworld-pool-gateway)" = active ]
+curl --silent --show-error --fail --max-time 5 http://127.0.0.1:3836/v1/fee >/dev/null
 
 config=/etc/caddy/Caddyfile
 site=/etc/caddy/siworld-pool/site.caddy

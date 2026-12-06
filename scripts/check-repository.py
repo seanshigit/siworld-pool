@@ -83,17 +83,21 @@ EXPLORER_FILES = {
 }
 POOL_FILES = {
     "tools/siworld-pool/README.md",
+    "tools/siworld-pool/admin.py",
+    "tools/siworld-pool/deploy/admin.html",
     "tools/siworld-pool/deploy/index.html",
     "tools/siworld-pool/deploy/install-edge.sh",
     "tools/siworld-pool/deploy/install-private.sh",
     "tools/siworld-pool/deploy/nginx.conf",
     "tools/siworld-pool/deploy/pool-hero.webp",
     "tools/siworld-pool/deploy/publish-edge.sh",
+    "tools/siworld-pool/deploy/siworld-pool-admin.service",
     "tools/siworld-pool/deploy/siworld-pool-gateway.service",
     "tools/siworld-pool/deploy/siworld-pool-node.service",
     "tools/siworld-pool/deploy/site.caddy",
     "tools/siworld-pool/deploy/start-miner.sh",
     "tools/siworld-pool/deploy/stop-node.sh",
+    "tools/siworld-pool/fees.py",
     "tools/siworld-pool/launch.py",
     "tools/siworld-pool/mine.py",
     "tools/siworld-pool/package-miner.py",
@@ -102,6 +106,7 @@ POOL_FILES = {
     "tools/siworld-pool/smoke-miner.py",
     "tools/siworld-pool/start.cmd",
     "tools/siworld-pool/start.sh",
+    "tools/siworld-pool/test_admin.py",
     "tools/siworld-pool/test_end_to_end.py",
     "tools/siworld-pool/test_mine.py",
     "tools/siworld-pool/test_pool.py",
@@ -277,7 +282,7 @@ def main():
         except UnicodeError:
             errors.append(f"Expected UTF-8 text: {name}")
             continue
-        if name != "tools/siworld-pool/deploy/index.html" and NON_ENGLISH.search(name + content):
+        if name not in {"tools/siworld-pool/deploy/index.html", "tools/siworld-pool/deploy/admin.html"} and NON_ENGLISH.search(name + content):
             errors.append(f"Non-English text: {name}")
         if re.search(r"(?:/Users/|/home/)[A-Za-z0-9_.-]+/", content):
             errors.append(f"Personal filesystem path: {name}")

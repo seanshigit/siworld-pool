@@ -98,6 +98,14 @@ For higher CPU throughput, add `--fast-threads N` on a host with room for the pe
 
 `POST /v1/job` takes an address and returns a job descriptor, its share target, and a lease for a disjoint nonce range. `POST /v1/share` takes the lease and a numeric nonce encoded as 16 lowercase hexadecimal characters. The gateway independently rehashes the proof, records qualifying shares once, and writes the first qualifying network candidate to the private mailbox. A `candidate` response means the submission met the network target. The node determines whether the block can be accepted.
 
+## Operator console
+
+Open `/admin/` over HTTPS using the operator login. The console shows masked payout addresses, the latest job and accepted share times, and accepted share counts. A miner is considered active when a job or accepted share was recorded within the last ten minutes. Legacy miners may retain accepted share counts without a recorded activity time.
+
+The pool fee starts at 0%. Each change is recorded in integer basis points and applies to shares accepted after the saved sequence boundary. The public `GET /v1/fee` path reports the current rate. Set the rate in the console. Changes do not alter earlier shares or existing frozen allocations.
+
+On a self-hosted installation, stage the operator files in `/opt/siworld-pool/ops-current` and provision a separate randomly generated operator password. Store its lowercase SHA-256 digest in the root-controlled file `/etc/siworld-pool-admin/admin-password.sha256`. Enable the supplied admin unit after starting the gateway and verify its loopback health before applying the pool's Caddy site configuration.
+
 ## Settlement preview
 
 `pool.py ... preview --job JOB --nonce NONCE --after-sequence SEQ --atoms ATOMS` previews how many SIP atoms each address would receive from a supplied reward. The range starts after the supplied ledger sequence and ends at the winning share. Each qualifying share carries an integer weight derived from its target. Amounts round down, then leftover atoms go to the largest remainders with lexical address ordering to break ties. The gateway stores no spending keys.
@@ -105,6 +113,8 @@ For higher CPU throughput, add `--fast-threads N` on a host with room for the pe
 Use an independently verified canonical block and a wallet-verified reward before using the preview for settlement. Voyager's first reward becomes spendable after 24 blocks. An effective checkpoint must also cover the block before final settlement. The preview reads the ledger and prints the calculated allocations.
 
 An operator can freeze an allocation draft with `settle.py --directory DIRECTORY --attestation OWNER_JSON` after independently checking the canonical block, the receiving wallet's actual reward, its unlock height, and the covering checkpoint. The owner-only evidence format is exercised in `test_settle.py`. Identical submissions return the original draft. The command records allocations in the share ledger and leaves payment signing and submission to the wallet operator.
+
+On the deployed service, use `/opt/siworld-pool/ops-current/settle.py` to include the fee schedule. New drafts separately record the verified gross reward, the pool fee, and the per-miner allocations in atoms.
 
 ## Public testnet acceptance
 

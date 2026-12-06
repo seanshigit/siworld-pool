@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from pool import Pool, Rejected, write_json
 
@@ -58,6 +59,34 @@ class PoolTest(unittest.TestCase):
         with self.assertRaisesRegex(Rejected, "duplicate_share"):
             self.pool.submit(alice["lease"], alice["nonce_start"])
         self.assertFalse((self.path / "solution.json").exists())
+
+    def test_tracks_miner_activity_only_when_a_lease_or_share_is_accepted(self):
+        now = int(time.time())
+        with patch("pool.time.time", return_value=now):
+            lease = self.pool.issue(ADDRESS_A)
+        query = "SELECT last_job, last_share FROM worker_activity WHERE address = ?"
+        self.assertEqual(self.pool.db.execute(query, (ADDRESS_A,)).fetchone(), (now, None))
+        with patch("pool.time.time", return_value=now + 2):
+            with self.assertRaisesRegex(Rejected, "low_difficulty"):
+                self.share(lease, lease["nonce_start"], TARGET)
+        self.assertEqual(self.pool.db.execute(query, (ADDRESS_A,)).fetchone(), (now, None))
+        with patch("pool.time.time", return_value=now + 4):
+            self.share(lease, lease["nonce_start"], '50' + '00' * 31)
+        with patch("pool.time.time", return_value=now + 6):
+            with self.assertRaisesRegex(Rejected, "duplicate_share"):
+                self.share(lease, lease["nonce_start"], '50' + '00' * 31)
+        self.assertEqual(self.pool.db.execute(query, (ADDRESS_A,)).fetchone(), (now, now + 4))
+
+    def test_reopening_legacy_ledger_preserves_credited_shares_and_unknown_activity(self):
+        lease = self.pool.issue(ADDRESS_A)
+        self.share(lease, lease["nonce_start"], '50' + '00' * 31)
+        self.pool.db.execute("DROP TABLE worker_activity")
+        self.pool.db.commit()
+        self.pool.db.close()
+        reopened = Pool(self.path, NETWORK, GENESIS, TARGET, None, None)
+        self.addCleanup(reopened.db.close)
+        self.assertEqual(reopened.db.execute("SELECT COUNT(*) FROM worker_activity").fetchone(), (0,))
+        self.assertEqual(reopened.db.execute("SELECT seq, address FROM shares").fetchone(), (1, ADDRESS_A))
 
     def test_network_candidate_is_persisted_and_recovered(self):
         alice = self.pool.issue(ADDRESS_A)

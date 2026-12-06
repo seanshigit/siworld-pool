@@ -29,6 +29,7 @@ def main():
     sources = {
         binary: args.hash_cli, launcher: TOOLS / launcher, "launch.py": TOOLS / "launch.py",
         "mine.py": TOOLS / "mine.py", "pool.py": TOOLS / "pool.py",
+        "fees.py": TOOLS / "fees.py",
         "LICENSE": ROOT / "LICENSE", "NOTICE": ROOT / "NOTICE",
         "LICENSE-RandomX.txt": ROOT / "crates/randomx-pow/vendor/randomx/LICENSE",
     }

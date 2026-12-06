@@ -15,6 +15,7 @@ from pathlib import Path
 import sqlite3
 import stat
 
+from fees import ensure_fee_schema
 from pool import Pool, hex_string, small_json
 
 
@@ -57,6 +58,7 @@ class SettlementLedger:
     # Reuse the gateway's allocation rule without starting it or creating a ledger.
     candidate = Pool.candidate
     preview = Pool.preview
+    preview_detail = Pool.preview_detail
 
     def __init__(self, database):
         self.db = database
@@ -81,6 +83,7 @@ class SettlementLedger:
             template.get(key) != evidence[field] for key, field in binding
         ):
             raise ValueError('attestation does not match the stored template')
+        ensure_fee_schema(self.db)
         self.db.execute('''
             CREATE TABLE IF NOT EXISTS settlement_drafts (
                 winner_seq INTEGER PRIMARY KEY REFERENCES shares(seq),
@@ -116,11 +119,15 @@ class SettlementLedger:
                         and evidence['checkpoint_id'] != floor['checkpoint_id'])):
                 raise ValueError('attestation conflicts with the frozen checkpoint floor')
 
-        amounts = self.preview(job, nonce, after, int(evidence['reward_atoms']))
+        detail = self.preview_detail(job, nonce, after, int(evidence['reward_atoms']))
         result = {
             'mode': 'allocation_draft', 'block_id': evidence['block_id'],
             'winner_sequence': sequence, 'after_sequence': after,
-            'allocations_in_atoms': {address: str(amount) for address, amount in amounts.items()},
+            'gross_reward_atoms': evidence['reward_atoms'], 'fee_atoms': str(detail['fee_atoms']),
+            'fee_breakdown': detail['fee_breakdown'],
+            'allocations_in_atoms': {
+                address: str(amount) for address, amount in detail['allocations_in_atoms'].items()
+            },
         }
         self.db.execute('INSERT INTO settlement_drafts VALUES (?, ?, ?, ?, ?, ?, ?)', (
             sequence, after, evidence['block_height'], evidence['block_id'], evidence['reward_commitment'],

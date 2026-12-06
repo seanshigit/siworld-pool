@@ -52,7 +52,7 @@ def unpack(archive, directory, launcher, binary):
     if archive.with_name(archive.name + ".sha256").read_text() != f"{checksum}  {archive.name}\n":
         raise ValueError("Archive checksum differs.")
     expected = {"SHA256SUMS", "LICENSE", "LICENSE-RandomX.txt", "NOTICE",
-                "launch.py", "mine.py", "pool.py", launcher, binary}
+                "launch.py", "mine.py", "pool.py", "fees.py", launcher, binary}
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as packaged:
             if sorted(packaged.namelist()) != sorted(expected):

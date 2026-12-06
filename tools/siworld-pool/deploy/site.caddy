@@ -1,9 +1,28 @@
 siworld-pool.192-238-240-212.sslip.io {
-    reverse_proxy 127.0.0.1:3834 {
-        header_up X-Pool-Client-IP {http.request.remote.host}
-        transport http {
-            dial_timeout 2s
-            response_header_timeout 20s
+    redir /admin /admin/ 308
+    @pool_operations path /admin/* /v1/fee
+    handle @pool_operations {
+        reverse_proxy 127.0.0.1:3836 {
+            transport http {
+                dial_timeout 2s
+                response_header_timeout 10s
+                max_conns_per_host 8
+            }
+        }
+    }
+    @pool_homepage path /
+    handle @pool_homepage {
+        root * /opt/siworld-pool/ops-current/deploy
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3834 {
+            header_up -Authorization
+            header_up X-Pool-Client-IP {http.request.remote.host}
+            transport http {
+                dial_timeout 2s
+                response_header_timeout 20s
+            }
         }
     }
 }

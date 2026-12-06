@@ -1,0 +1,22 @@
+[Unit]
+Description=SIWORLD pool operator console
+Wants=siworld-pool-gateway.service
+After=siworld-pool-gateway.service
+
+[Service]
+User=siworldpool
+Group=siworldpool
+UMask=0077
+LoadCredential=admin-password.sha256:/etc/siworld-pool-admin/admin-password.sha256
+ExecStart=/usr/bin/python3 -B /opt/siworld-pool/ops-current/admin.py --directory /var/lib/siworld-pool/ipc --html-file /opt/siworld-pool/ops-current/deploy/admin.html --password-hash-file %d/admin-password.sha256 --origin https://siworld-pool.192-238-240-212.sslip.io
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/siworld-pool/ipc
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

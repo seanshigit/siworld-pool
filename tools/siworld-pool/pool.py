@@ -15,6 +15,8 @@ import subprocess
 import tempfile
 import time
 
+from fees import BASIS_POINTS, ensure_fee_schema, rated_shares
+
 
 NONCE_COUNT = 4096
 MESSAGE_LIMIT = 4096
@@ -86,6 +88,11 @@ class Pool:
                 id TEXT PRIMARY KEY, payload TEXT NOT NULL, next_range INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS workers (address TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS worker_activity (
+                address TEXT PRIMARY KEY REFERENCES workers(address),
+                last_job INTEGER,
+                last_share INTEGER
+            );
             CREATE TABLE IF NOT EXISTS leases (
                 token TEXT PRIMARY KEY, job TEXT NOT NULL REFERENCES templates(id),
                 address TEXT NOT NULL REFERENCES workers(address), range_id INTEGER NOT NULL,
@@ -98,8 +105,10 @@ class Pool:
                 UNIQUE(job, nonce)
             );
             CREATE INDEX IF NOT EXISTS winner ON shares(job, seq) WHERE candidate = 1;
+            CREATE INDEX IF NOT EXISTS shares_by_worker ON shares(address);
         """)
         with self.db:
+            ensure_fee_schema(self.db)
             self.db.execute("INSERT OR IGNORE INTO chain VALUES (1, ?, ?)", (network, genesis))
         if self.db.execute("SELECT network, genesis FROM chain").fetchone() != (network, genesis):
             self.db.close()
@@ -151,6 +160,11 @@ class Pool:
             self.db.execute(
                 "INSERT INTO leases VALUES (?, ?, ?, ?, ?)", (token, job["id"], address, range_id, target)
             )
+            self.db.execute(
+                "INSERT INTO worker_activity (address, last_job) VALUES (?, ?) "
+                "ON CONFLICT(address) DO UPDATE SET last_job = excluded.last_job",
+                (address, int(time.time())),
+            )
         self.lease_job = job["id"]
         return {
             **job, "lease": token, "share_target": target,
@@ -191,6 +205,11 @@ class Pool:
                 "INSERT INTO shares (job, nonce, address, target, digest, candidate) VALUES (?, ?, ?, ?, ?, ?)",
                 (job_id, nonce, address, target, digest, candidate),
             )
+            self.db.execute(
+                "INSERT INTO worker_activity (address, last_share) VALUES (?, ?) "
+                "ON CONFLICT(address) DO UPDATE SET last_share = excluded.last_share",
+                (address, int(time.time())),
+            )
         if candidate:
             try:
                 self.publish_candidate()
@@ -218,22 +237,49 @@ class Pool:
                 write_json(path, payload)
 
     def preview(self, job_id, nonce, after, atoms):
+        return self.preview_detail(job_id, nonce, after, atoms)["allocations_in_atoms"]
+
+    def preview_detail(self, job_id, nonce, after, atoms):
         if type(after) is not int or type(atoms) is not int or after < 0 or not 0 < atoms < (1 << 64):
             raise Rejected("invalid_preview")
         candidate = self.candidate(job_id)
         if candidate is None or candidate[1] != nonce or candidate[0] <= after:
             raise Rejected("candidate_not_found", 404)
-        weights = {}
-        for address, target in self.db.execute(
-            "SELECT address, target FROM shares WHERE seq > ? AND seq <= ?", (after, candidate[0])
-        ):
-            weights[address] = weights.get(address, 0) + (1 << 256) // int(target, 16)
-        total = sum(weights.values())
-        amounts = {address: atoms * weight // total for address, weight in weights.items()}
-        order = sorted(weights, key=lambda address: (-(atoms * weights[address] % total), address))
-        for address in order[: atoms - sum(amounts.values())]:
-            amounts[address] += 1
-        return amounts
+
+        net_weights = {}
+        breakdown = {}
+        total_weight = fee_weight = 0
+        for address, target, bps, revision, effective_after in rated_shares(self.db, after, candidate[0]):
+            weight = (1 << 256) // int(target, 16)
+            total_weight += weight
+            fee_weight += weight * bps
+            net_weight = weight * (BASIS_POINTS - bps)
+            if net_weight:
+                net_weights[address] = net_weights.get(address, 0) + net_weight
+            tier = breakdown.setdefault(revision, {
+                "bps": bps, "revision": revision, "effective_after_sequence": effective_after,
+                "share_count": 0, "share_weight": 0,
+            })
+            tier["share_count"] += 1
+            tier["share_weight"] += weight
+
+        gross_weight = total_weight * BASIS_POINTS
+        fee_atoms = atoms * fee_weight // gross_weight
+        available = atoms - fee_atoms
+        net_total = gross_weight - fee_weight
+        amounts = {}
+        if net_total:
+            amounts = {address: available * weight // net_total for address, weight in net_weights.items()}
+            order = sorted(net_weights, key=lambda address: (-(available * net_weights[address] % net_total), address))
+            for address in order[: available - sum(amounts.values())]:
+                amounts[address] += 1
+        return {
+            "gross_reward_atoms": atoms, "fee_atoms": fee_atoms, "allocations_in_atoms": amounts,
+            "fee_breakdown": [
+                {**tier, "share_weight": str(tier["share_weight"])}
+                for _, tier in sorted(breakdown.items())
+            ],
+        }
 
 
 class HashProcess:
