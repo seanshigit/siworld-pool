@@ -48,7 +48,7 @@ for file in install-edge.sh publish-edge.sh start-miner.sh; do
         deploy_scripts="$deploy_scripts $file"
     fi
 done
-for file in index.html nginx.conf site.caddy; do
+for file in index.html nginx.conf pool-hero.webp site.caddy; do
     if [ -e "$bundle/deploy/$file" ] || [ -L "$bundle/deploy/$file" ]; then
         deploy_assets="$deploy_assets $file"
     fi

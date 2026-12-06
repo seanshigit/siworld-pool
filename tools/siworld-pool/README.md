@@ -10,6 +10,26 @@ For the published revision-4 genesis, outbound miner sessions use the authentica
 
 A live outbound resident validated the full chain from genesis to height 184 and reached readiness with checkpoint 156 observed. A local RandomX pool worker then found public testnet block 186, `8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306`. All three official wallet services returned the same canonical header. A subsequent check found it in the chain ending at height 187. See the [first public block evidence](testnet-block-186.json).
 
+## Install a desktop miner
+
+Choose your operating system and processor on the [pool site](https://siworld-pool.192-238-240-212.sslip.io/). The release provides Windows x86-64, macOS for Apple silicon and Intel, and Linux for x86-64 and ARM64. Install Python 3.11 or newer. The pool site and instructions are usable on phones and tablets. The packaged miner runs on a desktop or server.
+
+Compare the downloaded archive with `SHA256SUMS` from [GitHub Releases](https://github.com/seanshigit/siworld-pool/releases), then unpack it. Open a terminal in the unpacked folder and replace `YOUR_FULL_SIVF1_ADDRESS` with your complete public testnet receiving address.
+
+On macOS and Linux:
+
+```sh
+./start.sh 'YOUR_FULL_SIVF1_ADDRESS' --status --once
+```
+
+On Windows, open PowerShell:
+
+```powershell
+.\start.cmd "YOUR_FULL_SIVF1_ADDRESS" --status --once
+```
+
+The `--status` flag prints connection and mining progress. The miner stops after its first accepted share with `--once`. A JSON result with `"status": "share"` and a sequence number confirms that the pool recorded the share. Run again without `--once` to continue mining. Press Ctrl+C to stop.
+
 ## Build and verify
 
 On a supported Unix host with the repository's pinned Rust toolchain, CMake, a C/C++ compiler, and Python 3.11 or newer, run from the repository root:

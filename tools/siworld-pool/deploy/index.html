@@ -3,32 +3,524 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="连接 SIWORLD 公测网的 RandomX 矿池，下载 Linux 矿工并查看接入方式。">
-  <title>SIWORLD 公测矿池</title>
+  <meta name="theme-color" content="#101110">
+  <meta name="description" content="SIWORLD 独立公测矿池。下载 Windows、macOS 或 Linux RandomX 矿工，验证你的第一份份额。">
+  <title>SIWORLD 公测矿池 · RandomX CPU 挖矿</title>
+  <link rel="preload" as="image" href="/images/pool-hero.webp">
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
-    body { margin: 0; }
-    main { max-width: 48rem; margin: 0 auto; padding: clamp(1.25rem, 6vw, 4rem); }
-    h1, h2 { line-height: 1.15; }
-    pre { padding: 1rem; overflow-x: auto; border: 1px solid GrayText; border-radius: .5rem; }
-    .block { overflow-wrap: anywhere; }
+    :root {
+      color-scheme: dark;
+      --bg: #101110;
+      --surface: #191b18;
+      --terminal: #131512;
+      --line: #343730;
+      --text: #f5f3e9;
+      --dim: #b9bdb1;
+      --quiet: #92998a;
+      --accent: #d3f76a;
+      --accent-ink: #182108;
+      --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: var(--sans);
+      font-size: 16px;
+      scroll-behavior: smooth;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.65; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.15; }
+    a { color: inherit; text-underline-offset: .27em; }
+    button { font: inherit; }
+    code, pre { font-family: var(--mono); }
+    code { font-size: .92em; }
+    ::selection { color: var(--accent-ink); background: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    :where(section[id], main[id]) { scroll-margin-top: 28px; }
+    .wrap { width: min(100% - 64px, 1200px); margin-inline: auto; }
+    .skip { position: absolute; inset: 8px auto auto 8px; z-index: 5; padding: .5rem .85rem; background: var(--accent); color: var(--accent-ink); }
+    .skip:not(:focus), .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    .topbar {
+      min-height: 76px; display: flex; align-items: center;
+      justify-content: space-between; gap: 24px;
+    }
+    .brand { display: inline-flex; gap: 12px; align-items: center; text-decoration: none; font-size: .94rem; font-weight: 750; letter-spacing: .065em; white-space: nowrap; }
+    .brand-chip { position: relative; width: 23px; height: 23px; display: block; border: 1px solid var(--accent); border-radius: 5px; background: #26301c; }
+    .brand-chip::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--accent); border-radius: 2px; }
+    .brand-name { align-self: center; }
+    .brand-suffix { color: var(--quiet); font-size: .82rem; font-weight: 500; letter-spacing: .03em; }
+    nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 35px); color: var(--dim); font-size: .88rem; }
+    nav a { padding-block: .6rem; text-decoration: none; white-space: nowrap; }
+    nav a:hover, .link:hover { color: var(--accent); }
+
+    .hero {
+      min-height: clamp(478px, 48vw, 604px);
+      display: flex; align-items: flex-end;
+      position: relative; isolation: isolate;
+      padding: clamp(32px, 6.2vw, 86px);
+      border: 1px solid #343632; border-radius: 20px;
+      background: #151713;
+      background-image:
+        linear-gradient(90deg, #0a0c0a 0%, #0a0c0a9c 40%, #0a0c0a00 71%),
+        linear-gradient(0deg, #0a0c0ae6 0%, #0a0c0a00 51%),
+        url("/images/pool-hero.webp"),
+        radial-gradient(ellipse at 82% 27%, #444a37, #131610 55%);
+      background-size: cover;
+      background-position: center, center, center right, center;
+    }
+    .hero-copy { width: min(31rem, 100%); }
+    .hero h1 { font-size: clamp(2.7rem, 6.7vw, 5.9rem); font-weight: 760; letter-spacing: -.037em; line-height: .99; }
+    .hero h1 span { display: block; margin-top: .16em; font-size: .82em; letter-spacing: -.026em; }
+    .hero p { margin-top: 1.5rem; color: #d1d4c4; font-size: clamp(.99rem, 1.6vw, 1.13rem); max-width: 24rem; }
+    .hero-actions { margin-top: 1.8rem; display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 1.45rem; }
+    .cta {
+      min-height: 48px; padding: .66rem 1.12rem; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center; gap: .9rem;
+      color: var(--accent-ink); background: var(--accent); font-size: .94rem;
+      font-weight: 730; text-decoration: none; text-align: center;
+      transition: background-color .15s ease, color .15s ease;
+    }
+    .cta:hover { background: #e3fa9b; }
+    .hero-cta-mobile, .mobile-device .hero-cta-desktop { display: none; }
+    .mobile-device .hero-cta-mobile { display: inline; }
+    .arrow { display: inline-flex; width: 16px; height: 16px; flex: 0 0 16px; align-items: center; position: relative; }
+    .arrow::before { content: ""; height: 1.5px; width: 13px; background: currentColor; }
+    .arrow::after { content: ""; position: absolute; right: 3px; width: 7px; height: 7px; border-top: 1.5px solid; border-right: 1.5px solid; transform: rotate(45deg); }
+    .link { color: var(--dim); }
+    .hero-actions .link { min-height: 44px; display: inline-flex; align-items: center; font-size: .92rem; }
+
+    .download { padding-block: clamp(58px, 8.4vw, 109px); }
+    .section-title h2, .evidence h2, .faq h2 { font-size: clamp(1.85rem, 3.7vw, 3.15rem); letter-spacing: -.026em; }
+    .section-title { display: flex; justify-content: space-between; align-items: end; gap: 1.2rem; margin-bottom: 1.6rem; }
+    .section-title p { margin-top: .7rem; color: var(--dim); }
+    .version { align-self: end; display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; color: var(--quiet); font-size: .83rem; }
+    .version code { font-size: .84rem; white-space: nowrap; }
+    .mobile-note { display: none; margin-bottom: 1rem; padding: .65rem .85rem; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font-size: .9rem; }
+    .device-hint { margin-bottom: .7rem; color: var(--dim); font-size: .86rem; }
+    .mobile-device .mobile-note { display: block; }
+
+    .device-tabs {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px; margin-bottom: 10px;
+    }
+    .device-tabs button {
+      display: grid; align-content: center; justify-items: start; gap: 1px;
+      min-height: 64px; padding: .66rem .95rem;
+      border: 1px solid var(--line); border-radius: 9px;
+      color: var(--dim); background: var(--bg); cursor: pointer; text-align: left;
+    }
+    .device-tabs button:hover { color: var(--text); border-color: var(--quiet); }
+    .device-tabs button strong { font-size: .98rem; font-weight: 690; line-height: 1.3; }
+    .device-tabs button small { font-size: .77rem; color: var(--quiet); line-height: 1.3; }
+    .device-tabs button[aria-selected="true"] { color: var(--accent); background: #232b1a; border-color: #a9ca58; }
+    .device-tabs button[aria-selected="true"] small { color: #c8d1b6; }
+
+    .platform-panel {
+      display: grid; grid-template-columns: minmax(205px, .74fr) minmax(0, 1.26fr);
+      align-items: start; gap: clamp(26px, 4vw, 68px);
+      padding: clamp(20px, 4vw, 49px);
+      background: var(--surface); border: 1px solid var(--line); border-radius: 13px;
+    }
+    .platform-panel + .platform-panel { margin-top: 12px; }
+    .platform-panel h3 { font-size: clamp(1.5rem, 2.7vw, 2.2rem); letter-spacing: -.024em; }
+    .platform-details p { margin-top: .68rem; color: var(--dim); font-size: .93rem; }
+    .platform-details .cta { margin-top: 1.22rem; }
+    .platform-details .archive-type { margin-top: .54rem; color: var(--quiet); font-size: .8rem; }
+    .terminal-box { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--terminal); }
+    .terminal-bar {
+      min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+      gap: .6rem; padding: .28rem .75rem .28rem 1rem; border-bottom: 1px solid var(--line);
+    }
+    .terminal-bar strong { font-weight: 630; color: var(--dim); font-size: .84rem; }
+    .copy {
+      padding: .28rem .5rem; min-height: 33px; border: 1px solid #454a3e;
+      border-radius: 5px; background: transparent; color: var(--dim);
+      font-size: .78rem; white-space: nowrap; cursor: pointer;
+    }
+    .copy:hover { border-color: var(--accent); color: var(--accent); }
+    pre { margin: 0; padding: 1rem; color: #e8ecdf; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.75; }
+    pre code { font-size: inherit; }
+    .run-note, .share-note { color: var(--dim); font-size: .88rem; }
+    .run-note { margin-top: .7rem; }
+    .share-note { margin-top: 1.2rem; max-width: 70ch; }
+    .share-note strong { color: var(--text); font-weight: 660; }
+
+    .evidence {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.07fr); gap: clamp(25px, 5.5vw, 80px);
+      align-items: center; padding: clamp(26px, 4.8vw, 55px);
+      border: 1px solid #3c4534; background: #1a2017; border-radius: 13px;
+    }
+    .evidence h2 { font-size: clamp(1.75rem, 3.5vw, 2.7rem); }
+    .evidence p { margin-top: .65rem; color: #bbc6ac; }
+    .evidence dl {
+      min-width: 0; margin: 0; padding: .96rem 1.15rem;
+      border: 1px solid #404939; border-radius: 8px; background: #151b12;
+    }
+    .evidence dt { color: #b9c6ab; font-size: .82rem; }
+    .evidence dd { margin: .18rem 0 .68rem; overflow-wrap: anywhere; }
+    .evidence dd:last-child { margin-bottom: 0; }
+    .evidence .height { font-family: var(--mono); color: var(--accent); font-size: 1.22rem; }
+    .evidence .link { display: inline-flex; align-items: center; gap: .3rem; margin-top: .76rem; color: var(--accent); font-size: .91rem; }
+
+    .faq { display: grid; grid-template-columns: .65fr 1.35fr; gap: 2rem; padding-block: clamp(60px, 9vw, 116px); }
+    .faq h2 { font-size: clamp(1.85rem, 3.4vw, 2.65rem); }
+    details { border-bottom: 1px solid var(--line); }
+    details:first-child { border-top: 1px solid var(--line); }
+    summary {
+      list-style: none; display: flex; align-items: center; justify-content: space-between;
+      min-height: 57px; gap: 1rem; padding: .8rem 0; cursor: pointer; font-size: .97rem; font-weight: 660;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover { color: var(--accent); }
+    .toggle { position: relative; width: 14px; height: 14px; flex: 0 0 14px; color: var(--accent); }
+    .toggle::before, .toggle::after { content: ""; position: absolute; inset: 50% auto auto 0; width: 14px; height: 1px; background: currentColor; }
+    .toggle::after { transform: rotate(90deg); }
+    details[open] .toggle::after { display: none; }
+    details p { padding: 0 1.4rem 1.1rem 0; color: var(--dim); font-size: .94rem; }
+    .footer { border-top: 1px solid var(--line); }
+    .footer .wrap { min-height: 92px; display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.4rem; }
+    .footer p { color: var(--quiet); font-size: .85rem; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: .6rem 1.35rem; font-size: .86rem; }
+
+    @media (max-width: 780px) {
+      .wrap { width: calc(100% - 36px); }
+      .hero { min-height: 510px; }
+      .platform-panel { grid-template-columns: 1fr; gap: 1.15rem; }
+      .platform-details .archive-type { display: inline-block; margin-inline-start: .6rem; }
+      .evidence, .faq { grid-template-columns: 1fr; }
+      .faq { gap: 1.3rem; }
+    }
+    @media (max-width: 560px) {
+      .topbar { min-height: 63px; gap: 12px; }
+      .brand { gap: 8px; letter-spacing: .035em; }
+      .brand-suffix, nav a:last-child { display: none; }
+      nav { gap: 15px; font-size: .8rem; }
+      .hero {
+        min-height: 519px; padding: 27px 24px 29px; border-radius: 13px;
+        background-image:
+          linear-gradient(180deg, #0a0c0a08 15%, #0a0c0a5c 37%, #0a0c0aee 70%),
+          linear-gradient(90deg, #0a0c0a7d, #0a0c0a10 79%),
+          url("/images/pool-hero.webp"),
+          radial-gradient(ellipse at 80% 22%, #444a37, #131610 66%);
+        background-position: center, center, 73% center, center;
+      }
+      .hero h1 { font-size: clamp(2.55rem, 10.15vw, 3.4rem); }
+      .hero p { margin-top: 1rem; }
+      .hero-actions { margin-top: 1.15rem; gap: .45rem 1rem; }
+      .hero-cta-desktop { display: none; }
+      .hero-cta-mobile { display: inline; }
+      .hero-actions .link { font-size: .85rem; }
+      .section-title { display: block; }
+      .version { margin-top: .76rem; }
+      .mobile-note { display: block; }
+      .device-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .device-tabs button { min-height: 54px; padding: .46rem .53rem; }
+      .device-tabs button strong { font-size: .87rem; }
+      .device-tabs button small { font-size: .69rem; }
+      .platform-details .archive-type { margin-inline-start: .48rem; }
+      .copy { min-height: 42px; }
+      .terminal-bar { min-height: 51px; }
+      pre { font-size: .75rem; }
+      .footer .wrap { align-items: flex-start; flex-direction: column; justify-content: center; padding-block: 1rem; }
+    }
+
+    @media (max-width: 350px) {
+      .wrap { width: calc(100% - 28px); }
+      .hero { min-height: 475px; padding-inline: 18px; }
+      nav { gap: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :root { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+    }
   </style>
 </head>
 <body>
-<main>
-  <h1>SIWORLD 公测矿池</h1>
-  <p>独立运营的 RandomX 公测矿池。第 186 块由本矿池产出并获公测网接纳。</p>
-  <p class="block"><code>8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306</code></p>
-  <h2>连接矿池</h2>
-  <p>准备完整的 <code>sivf1</code> 收款地址。此下载包适用于 x86-64 Linux 和 Python 3。</p>
-  <p><a href="/downloads/siworld-pool-miner-linux-amd64.tar.gz">下载 Linux 矿工</a> · <a href="/downloads/source.tar.gz">下载对应源码</a></p>
-  <pre><code>tar -xzf siworld-pool-miner-linux-amd64.tar.gz
-cd siworld-pool-miner-linux-amd64
-sha256sum -c SHA256SUMS
-./start.sh '你的完整 sivf1 收款地址'</code></pre>
-  <h2>奖励记录</h2>
-  <p>矿池记录已验证的公测份额。分配按每轮份额的工作量计算，奖励达到链上成熟高度且受签名检查点覆盖后，由运营方核对。</p>
-  <p><a href="https://siworld.io/mining.html">SIWORLD 官方挖矿说明</a></p>
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="topbar wrap">
+  <a class="brand" href="/" aria-label="SIWORLD 公测矿池首页">
+    <span class="brand-chip" aria-hidden="true"></span>
+    <span class="brand-name">SIWORLD</span>
+    <span class="brand-suffix">公测矿池</span>
+  </a>
+  <nav aria-label="页面导航">
+    <a href="#download">接入指南</a>
+    <a href="#proof">区块验证</a>
+    <a href="#faq">常见问题</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="hero-copy">
+      <h1 id="title">SIWORLD<span>公测矿池</span></h1>
+      <p>用桌面 CPU 运行 RandomX 矿工，连接 SIWORLD 公测网，提交你的第一份份额。</p>
+      <div class="hero-actions">
+        <a class="cta" href="#download"><span class="hero-cta-desktop">下载矿工</span><span class="hero-cta-mobile">查看接入指南</span><span class="arrow" aria-hidden="true"></span></a>
+        <a class="link" href="#proof">查看区块验证</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="download wrap" aria-labelledby="download-title">
+    <div class="section-title">
+      <div>
+        <h2 id="download-title">选择设备</h2>
+        <p>准备完整的 <code>sivf1</code> 收款地址，并安装 <a class="link" href="https://www.python.org/downloads/">Python 3.11 或更新版本</a>。</p>
+      </div>
+      <div class="version">
+        <code>v0.1.0-testnet.2</code>
+        <a class="link" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/SHA256SUMS">校验和</a>
+      </div>
+    </div>
+
+    <p class="mobile-note">手机可以查看指南。请在台式机或笔记本上下载并运行矿工。</p>
+    <p class="device-hint" id="device-hint" hidden>浏览器无法确认 Mac 的芯片。请在「关于本机」中查看芯片类型后选择。</p>
+
+    <div class="device-tabs" role="tablist" aria-label="按系统和处理器选择下载版本" hidden>
+      <button type="button" role="tab" id="tab-win-amd64" data-device="win-amd64" aria-controls="win-amd64"><strong>Windows</strong><small>x64</small></button>
+      <button type="button" role="tab" id="tab-mac-arm64" data-device="mac-arm64" aria-controls="mac-arm64"><strong>macOS</strong><small>Apple 芯片</small></button>
+      <button type="button" role="tab" id="tab-mac-amd64" data-device="mac-amd64" aria-controls="mac-amd64"><strong>macOS</strong><small>Intel 芯片</small></button>
+      <button type="button" role="tab" id="tab-linux-amd64" data-device="linux-amd64" aria-controls="linux-amd64"><strong>Linux</strong><small>x64</small></button>
+      <button type="button" role="tab" id="tab-linux-arm64" data-device="linux-arm64" aria-controls="linux-arm64"><strong>Linux</strong><small>ARM64</small></button>
+    </div>
+
+    <article id="win-amd64" class="platform-panel">
+      <div class="platform-details">
+        <h3>Windows x64</h3>
+        <p>适用于 64 位 Intel 或 AMD 处理器。在 PowerShell 中进入下载目录，再执行命令。</p>
+        <a class="cta" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-miner-windows-amd64.zip">下载 Windows x64 <span class="arrow" aria-hidden="true"></span></a>
+        <p class="archive-type">ZIP 压缩包</p>
+      </div>
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-bar"><strong>PowerShell</strong><button class="copy" type="button" data-copy="cmd-win-amd64" hidden>复制命令</button></div>
+          <pre id="cmd-win-amd64"><code>Expand-Archive -LiteralPath .\siworld-pool-miner-windows-amd64.zip -DestinationPath .\siworld-pool-miner
+Set-Location .\siworld-pool-miner
+.\start.cmd '你的完整 sivf1 收款地址' --status --once</code></pre>
+        </div>
+        <p class="run-note">把引号内的占位文字替换成你的收款地址。</p>
+      </div>
+    </article>
+
+    <article id="mac-arm64" class="platform-panel">
+      <div class="platform-details">
+        <h3>macOS · Apple 芯片</h3>
+        <p>在「关于本机」中看到 Apple 芯片时，选择这一版。在「终端」中进入下载目录。</p>
+        <a class="cta" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-miner-macos-arm64.tar.gz">下载 macOS ARM64 <span class="arrow" aria-hidden="true"></span></a>
+        <p class="archive-type">TAR.GZ 压缩包</p>
+      </div>
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-bar"><strong>终端</strong><button class="copy" type="button" data-copy="cmd-mac-arm64" hidden>复制命令</button></div>
+          <pre id="cmd-mac-arm64"><code>mkdir -p siworld-pool-miner
+tar -xzf siworld-pool-miner-macos-arm64.tar.gz -C siworld-pool-miner
+cd siworld-pool-miner
+./start.sh '你的完整 sivf1 收款地址' --status --once</code></pre>
+        </div>
+        <p class="run-note">把引号内的占位文字替换成你的收款地址。</p>
+      </div>
+    </article>
+
+    <article id="mac-amd64" class="platform-panel">
+      <div class="platform-details">
+        <h3>macOS · Intel 芯片</h3>
+        <p>在「关于本机」中看到 Intel 处理器时，选择这一版。在「终端」中进入下载目录。</p>
+        <a class="cta" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-miner-macos-amd64.tar.gz">下载 macOS x64 <span class="arrow" aria-hidden="true"></span></a>
+        <p class="archive-type">TAR.GZ 压缩包</p>
+      </div>
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-bar"><strong>终端</strong><button class="copy" type="button" data-copy="cmd-mac-amd64" hidden>复制命令</button></div>
+          <pre id="cmd-mac-amd64"><code>mkdir -p siworld-pool-miner
+tar -xzf siworld-pool-miner-macos-amd64.tar.gz -C siworld-pool-miner
+cd siworld-pool-miner
+./start.sh '你的完整 sivf1 收款地址' --status --once</code></pre>
+        </div>
+        <p class="run-note">把引号内的占位文字替换成你的收款地址。</p>
+      </div>
+    </article>
+
+    <article id="linux-amd64" class="platform-panel">
+      <div class="platform-details">
+        <h3>Linux x64</h3>
+        <p><code>uname -m</code> 显示 <code>x86_64</code> 时，选择这一版。在终端中进入下载目录。</p>
+        <a class="cta" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-miner-linux-amd64.tar.gz">下载 Linux x64 <span class="arrow" aria-hidden="true"></span></a>
+        <p class="archive-type">TAR.GZ 压缩包</p>
+      </div>
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-bar"><strong>终端</strong><button class="copy" type="button" data-copy="cmd-linux-amd64" hidden>复制命令</button></div>
+          <pre id="cmd-linux-amd64"><code>mkdir -p siworld-pool-miner
+tar -xzf siworld-pool-miner-linux-amd64.tar.gz -C siworld-pool-miner
+cd siworld-pool-miner
+./start.sh '你的完整 sivf1 收款地址' --status --once</code></pre>
+        </div>
+        <p class="run-note">把引号内的占位文字替换成你的收款地址。</p>
+      </div>
+    </article>
+
+    <article id="linux-arm64" class="platform-panel">
+      <div class="platform-details">
+        <h3>Linux ARM64</h3>
+        <p><code>uname -m</code> 显示 <code>aarch64</code> 时，选择这一版。在终端中进入下载目录。</p>
+        <a class="cta" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-miner-linux-arm64.tar.gz">下载 Linux ARM64 <span class="arrow" aria-hidden="true"></span></a>
+        <p class="archive-type">TAR.GZ 压缩包</p>
+      </div>
+      <div>
+        <div class="terminal-box">
+          <div class="terminal-bar"><strong>终端</strong><button class="copy" type="button" data-copy="cmd-linux-arm64" hidden>复制命令</button></div>
+          <pre id="cmd-linux-arm64"><code>mkdir -p siworld-pool-miner
+tar -xzf siworld-pool-miner-linux-arm64.tar.gz -C siworld-pool-miner
+cd siworld-pool-miner
+./start.sh '你的完整 sivf1 收款地址' --status --once</code></pre>
+        </div>
+        <p class="run-note">把引号内的占位文字替换成你的收款地址。</p>
+      </div>
+    </article>
+
+    <p class="share-note"><strong>验证第一份份额。</strong> <code>--status</code> 会在终端显示连接和挖矿进度。看到 <code>"status": "share"</code> 和份额序号，表示矿池已记录这次提交。去掉 <code>--once</code> 即可持续运行，按 <kbd>Ctrl+C</kbd> 停止。</p>
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </section>
+
+  <section id="proof" class="evidence wrap" aria-labelledby="proof-title">
+    <div>
+      <h2 id="proof-title">首个区块已获公测网接纳</h2>
+      <p><time datetime="2026-12-07">2026 年 12 月 7 日</time>，本矿池产出第 186 块。三个 SIWORLD 官方钱包服务均返回了相同的区块记录。</p>
+      <a class="link" href="https://github.com/seanshigit/siworld-pool/blob/cb0a6759a86dc7c43cdc0706dd56b11c0a5d7e2f/tools/siworld-pool/testnet-block-186.json">查看验收记录 <span class="arrow" aria-hidden="true"></span></a>
+    </div>
+    <dl>
+      <dt>区块高度</dt>
+      <dd class="height">186</dd>
+      <dt>区块哈希</dt>
+      <dd><code>8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306</code></dd>
+    </dl>
+  </section>
+
+  <section id="faq" class="faq wrap" aria-labelledby="faq-title">
+    <h2 id="faq-title">常见问题</h2>
+    <div>
+      <details>
+        <summary>份额和区块有什么区别？ <span class="toggle" aria-hidden="true"></span></summary>
+        <p>份额用来记录你提交的有效算力。出现 <code>candidate</code> 表示算出了达到网络难度的候选；区块是否被接纳由公测网独立验证。</p>
+      </details>
+      <details>
+        <summary>公测奖励怎么分配？ <span class="toggle" aria-hidden="true"></span></summary>
+        <p>矿池按每轮有效份额的工作量计算分配。奖励达到链上成熟高度并受有效签名检查点覆盖后，运营方核对奖励与份额记录。</p>
+      </details>
+      <details>
+        <summary>如何确认下载包完整？ <span class="toggle" aria-hidden="true"></span></summary>
+        <p>下载对应版本的 <code>SHA256SUMS</code> 后核对压缩包的 SHA-256。Windows 可用 <code>Get-FileHash</code>，macOS 用 <code>shasum -a 256</code>，Linux 用 <code>sha256sum</code>。</p>
+      </details>
+      <details>
+        <summary>macOS 提示无法打开矿工怎么办？ <span class="toggle" aria-hidden="true"></span></summary>
+        <p>先确认归档来自本矿池的发行页，并核对 SHA-256。如果 macOS 提示开发者无法验证，可查看 <a class="link" href="https://support.apple.com/en-us/102445">Apple 的安全打开说明</a>，了解如何为这个文件单独授权。</p>
+      </details>
+    </div>
+  </section>
 </main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>独立运营的 SIWORLD 公测矿池</p>
+    <div class="footer-links">
+      <a class="link" href="https://github.com/seanshigit/siworld-pool/releases/tag/v0.1.0-testnet.2">版本说明</a>
+      <a class="link" href="https://github.com/seanshigit/siworld-pool/releases/download/v0.1.0-testnet.2/siworld-pool-0.1.0-testnet.2-source.tar.gz">下载源码</a>
+      <a class="link" href="https://siworld.io/mining.html">SIWORLD 官方挖矿说明</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const tabList = document.querySelector('.device-tabs');
+  const tabs = Array.from(tabList.querySelectorAll('button'));
+  const deviceData = navigator.userAgentData;
+  const platform = deviceData?.platform || navigator.platform || '';
+  const agent = navigator.userAgent || '';
+  const mobile = deviceData?.mobile || /Android|iPhone|iPad|iPod/i.test(agent)
+    || (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const deviceHint = document.getElementById('device-hint');
+  deviceHint.hidden = mobile || !/Mac/i.test(platform);
+  let manualSelection = false;
+
+  function selectDevice(device, focus = false) {
+    tabs.forEach((tab) => {
+      const selected = tab.dataset.device === device;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      panel.hidden = !selected;
+      if (selected && focus) tab.focus();
+    });
+  }
+
+  function detectedDevice(architecture = '', bitness = '') {
+    if (mobile) return 'win-amd64';
+    if (/Windows|Win32|Win64/i.test(platform + ' ' + agent)) return 'win-amd64';
+    const arm = /arm|aarch64/i.test(architecture)
+      || (!architecture && /arm64|aarch64/i.test(platform + ' ' + agent));
+    if (/Mac/i.test(platform)) {
+      return /^x86$/i.test(architecture) && bitness !== '32' ? 'mac-amd64' : 'mac-arm64';
+    }
+    if (/Linux|X11/i.test(platform + ' ' + agent)) return arm ? 'linux-arm64' : 'linux-amd64';
+    return 'win-amd64';
+  }
+
+  if (mobile) document.documentElement.classList.add('mobile-device');
+  tabs.forEach((tab, index) => {
+    const panel = document.getElementById(tab.getAttribute('aria-controls'));
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    tab.addEventListener('click', () => {
+      manualSelection = true;
+      deviceHint.hidden = true;
+      selectDevice(tab.dataset.device);
+    });
+    tab.addEventListener('keydown', (event) => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      if (event.key === 'Home') next = 0;
+      if (event.key === 'End') next = tabs.length - 1;
+      if (next === undefined) return;
+      event.preventDefault();
+      manualSelection = true;
+      deviceHint.hidden = true;
+      selectDevice(tabs[next].dataset.device, true);
+    });
+  });
+  selectDevice(detectedDevice());
+  tabList.hidden = false;
+  if (!mobile && deviceData?.getHighEntropyValues) {
+    deviceData.getHighEntropyValues(['architecture', 'bitness']).then(({ architecture, bitness }) => {
+      if (/^(arm|arm64|x86)$/i.test(architecture) && bitness === '64') deviceHint.hidden = true;
+      if (!manualSelection) selectDevice(detectedDevice(architecture, bitness));
+    }).catch(() => {});
+  }
+
+  const copyStatus = document.getElementById('copy-status');
+  document.querySelectorAll('[data-copy]').forEach((button) => {
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const command = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(command.textContent);
+        button.textContent = '已复制';
+        copyStatus.textContent = '命令已复制';
+      } catch {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(command);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = '请手动复制';
+        copyStatus.textContent = '已选中命令，请使用系统复制快捷键。';
+      }
+      window.setTimeout(() => { button.textContent = '复制命令'; }, 2500);
+    });
+  });
+</script>
 </body>
 </html>

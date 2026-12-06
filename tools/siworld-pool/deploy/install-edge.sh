@@ -35,6 +35,7 @@ install -m 644 "$build/src/crates/randomx-pow/vendor/randomx/LICENSE" "$miner/LI
 )
 tar -C "$staging" -czf "$staging/public/siworld-pool-miner-linux-amd64.tar.gz" siworld-pool-miner-linux-amd64
 install -m 644 "$release/deploy/index.html" "$staging/public/index.html"
+install -m 644 "$release/deploy/pool-hero.webp" "$staging/public/pool-hero.webp"
 install -m 644 "$build/source.tar.gz" "$staging/public/source.tar.gz"
 docker run --rm --network none \
     --volume "$release/deploy/nginx.conf:/etc/nginx/nginx.conf:ro" \
