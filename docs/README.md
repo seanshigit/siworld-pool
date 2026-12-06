@@ -52,6 +52,7 @@ qualify the three-output native node path.
 - [Transport/checkpoint design](v1-network-design.md): proposed authenticated hybrid transport and Dandelion++.
 - [Persistent dual identities](v1-native-identity.md) and [proposed hybrid handshake](v1-hybrid-handshake.md): possession, peer pins and the pending transport review.
 - [Native operational interfaces](node-operations.md) and [RPC boundary](rpc.md): integration status and requirements.
+- [SIWORLD pool prototype](../tools/siworld-pool/README.md): local RandomX share gateway and node bridge.
 - [Unresolved protocol and qualification questions](11-risks-open-questions.md).
 
 The isolated runtime has explicit engineering commands. Deployment-qualified

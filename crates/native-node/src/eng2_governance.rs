@@ -15,6 +15,7 @@ pub const ROSTER_DELAY_BLOCKS: u64 = 24;
 pub const MAX_ACTIONS_PER_BLOCK: usize = 32;
 pub const MAX_FUND_MEMBERS: usize = 32;
 pub const MAX_PENDING: usize = MAX_FUND_MEMBERS + 4;
+pub const FIXED_ISSUANCE_RULES: &[u8] = b";issuance-fee:fixed-genesis-amount-and-destination-v1";
 pub const INITIAL_ISSUANCE_FEE_ATOMS: u64 = 5_000_000_000;
 pub const MINIMUM_ISSUANCE_FEE_ATOMS: u64 = 100_000_000;
 pub const MAXIMUM_ISSUANCE_FEE_ATOMS: u64 = 1_000_000_000_000;
@@ -82,9 +83,19 @@ impl Default for IssuanceFeeParameters {
     }
 }
 impl IssuanceFeeParameters {
+    pub const FIXED: Self = Self {
+        initial_atoms: INITIAL_ISSUANCE_FEE_ATOMS,
+        minimum_atoms: INITIAL_ISSUANCE_FEE_ATOMS,
+        maximum_atoms: INITIAL_ISSUANCE_FEE_ATOMS,
+    };
+
+    pub fn is_fixed(self) -> bool {
+        self == Self::FIXED
+    }
+
     fn validate(self) -> Result<(), String> {
         require(
-            self == Self::default(),
+            self == Self::default() || self.is_fixed(),
             "issuance-fee genesis parameters differ from eng2 rules",
         )
     }
@@ -275,6 +286,13 @@ impl GovernanceState {
     pub fn issuance_fee_parameters(&self) -> IssuanceFeeParameters {
         self.issuance_fee_parameters
     }
+    pub fn validate_fixed_issuance_owner(&self, owner: &[u8; 48]) -> Result<(), String> {
+        require(
+            self.issuance_fee_parameters.is_fixed()
+                && &canonical_address(self.active_fee_destination())[..48] == owner,
+            "public issuance fee policy differs from genesis",
+        )
+    }
     pub fn pending_issuance_fee(&self) -> Option<PendingIssuanceFee> {
         self.pending.iter().find_map(|item| match item.kind {
             PendingKind::IssuanceFee { amount_atoms } => Some(PendingIssuanceFee {
@@ -464,6 +482,7 @@ impl GovernanceState {
     ) -> Result<Inclusion, String> {
         let (kind, delay) = match &action.kind {
             ActionKind::ProposeIssuanceFee { amount_atoms } => {
+                self.require_mutable_issuance_fee()?;
                 self.issuance_fee_parameters.check_amount(*amount_atoms)?;
                 require(
                     !self
@@ -480,6 +499,7 @@ impl GovernanceState {
                 )
             }
             ActionKind::CancelIssuanceFee { proposal_sequence } => {
+                self.require_mutable_issuance_fee()?;
                 let index = self
                     .pending
                     .iter()
@@ -626,9 +646,16 @@ impl GovernanceState {
             action_digest,
         })
     }
+    fn require_mutable_issuance_fee(&self) -> Result<(), String> {
+        require(
+            !self.issuance_fee_parameters.is_fixed(),
+            "issuance fee and destination are fixed by genesis",
+        )
+    }
+
     fn check_target(&self, target: DestinationTarget) -> Result<(), String> {
         match target {
-            DestinationTarget::Fees => Ok(()),
+            DestinationTarget::Fees => self.require_mutable_issuance_fee(),
             DestinationTarget::FundMember(member) => require(
                 usize::from(member) < self.fund.len(),
                 "governance fund member is not registered",
@@ -653,7 +680,8 @@ impl GovernanceState {
                 && if self.issuance_fee_epoch_sequence == 0 {
                     self.issuance_fee_atoms == self.issuance_fee_parameters.initial_atoms
                 } else {
-                    self.issuance_fee_activated_height > OWNER_DELAY_BLOCKS
+                    !self.issuance_fee_parameters.is_fixed()
+                        && self.issuance_fee_activated_height > OWNER_DELAY_BLOCKS
                 },
             "active issuance-fee epoch invalid",
         )?;
@@ -700,6 +728,7 @@ impl GovernanceState {
             )?;
             let delay = match &item.kind {
                 PendingKind::IssuanceFee { amount_atoms } => {
+                    self.require_mutable_issuance_fee()?;
                     self.issuance_fee_parameters.check_amount(*amount_atoms)?;
                     require(
                         !issuance_fee_pending && item.sequence > self.issuance_fee_epoch_sequence,

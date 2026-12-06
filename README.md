@@ -1,4 +1,15 @@
-# SIWORLD — post-quantum private payments (in development)
+# SIWORLD Pool
+
+An independently operated RandomX mining pool for the SIWORLD v4 public testnet. The first pool block, height 186, was verified through all three official wallet services before public launch.
+
+- [Join the public pool](https://siworld-pool.192-238-240-212.sslip.io/)
+- [Download the Linux x86-64 miner](https://github.com/seanshigit/siworld-pool/releases)
+- [Read the pool and operator documentation](tools/siworld-pool/README.md)
+- [Review the height-186 acceptance record](tools/siworld-pool/testnet-block-186.json)
+
+This project modifies [howard1984/siworld](https://github.com/howard1984/siworld) for the public testnet pool as of December 7, 2026. It retains GPL-3.0-only licensing and upstream notices. The original project overview follows.
+
+## SIWORLD — post-quantum private payments (in development)
 
 [![CI](https://github.com/howard1984/siworld/actions/workflows/ci.yml/badge.svg)](https://github.com/howard1984/siworld/actions/workflows/ci.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)

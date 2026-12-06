@@ -73,10 +73,95 @@ fn unchanged_native_profile_matches_the_observed_existing_genesis() {
 #[test]
 #[ignore = "owner-operated full RandomX dataset and real native proofs; excluded from CI"]
 fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
-    use crate::eng2::{
-        producer::{self, Search},
-        store::Store,
-    };
+    use crate::eng2::producer::Search;
+    use std::time::Instant;
+
+    randomx_store_fixture("solo", [255; 32], None, |mut work, _| {
+        let start = Instant::now();
+        loop {
+            assert!(start.elapsed() < Duration::from_secs(90));
+            match work.search(1).unwrap() {
+                Search::Found(block) => break block,
+                Search::Pending(next) => {
+                    assert_eq!(
+                        next.next_nonce(),
+                        0,
+                        "the minimum-work fixture uses one nonce"
+                    );
+                    work = next;
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+        }
+    });
+}
+
+#[cfg(all(
+    unix,
+    feature = "eng2-runtime",
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    any(target_os = "linux", target_os = "macos")
+))]
+#[test]
+#[ignore = "owner-operated real native proofs on a disposable local network; excluded from CI"]
+fn randomx_pool_worker_nonce_is_admitted_by_independent_store_and_reopens() {
+    use crate::eng2::producer::Batch;
+    use siworld_randomx_pow::{Cache, Implementation};
+
+    let public = std::env::var_os("SIWORLD_PUBLIC_GENESIS_PATH").map(|path| {
+        let genesis = Genesis::decode(&std::fs::read(path).unwrap()).unwrap();
+        assert!(genesis.config().public_economics());
+        genesis
+    });
+    randomx_store_fixture("pool", [127; 32], public.as_ref(), |work, genesis| {
+        let job = work.pool_job(genesis).unwrap();
+        let decoder = |name: &str| -> Hash {
+            let text = job[name].as_str().unwrap();
+            assert_eq!(text.len(), 64);
+            std::array::from_fn(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).unwrap())
+        };
+        assert_eq!(job.as_object().unwrap().len(), 7);
+        assert_eq!(job["height"], 1);
+        assert_eq!(decoder("genesis"), genesis);
+        assert_eq!(decoder("parent"), work.header().parent);
+        assert_eq!(decoder("network"), work.header().network);
+        let seed = decoder("id");
+        let target = decoder("network_target");
+        assert_eq!(target, [127; 32]);
+        let cache = Cache::new(&decoder("epoch_key"), Implementation::Portable).unwrap();
+        let mut worker = cache.vm().unwrap();
+        let invalid = (0..128)
+            .find(|nonce| worker.hash_header(seed, *nonce) >= target)
+            .unwrap();
+        let valid = (0..128)
+            .find(|nonce| worker.hash_header(seed, *nonce) < target)
+            .unwrap();
+        let Batch::Pending(work) = work.pool_solution(invalid).unwrap() else {
+            panic!("native node accepted a pool nonce over the network target");
+        };
+        let Batch::Found(block) = work.pool_solution(valid).unwrap() else {
+            panic!("native node rejected worker nonce below the network target");
+        };
+        assert_eq!(block.header.nonce, valid);
+        block
+    });
+}
+
+#[cfg(all(
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    any(
+        target_os = "linux",
+        target_os = "macos",
+        all(target_os = "windows", target_env = "msvc")
+    )
+))]
+fn randomx_store_fixture(
+    name: &str,
+    target: Hash,
+    public: Option<&Genesis>,
+    find_block: impl FnOnce(crate::eng2::producer::Work, Hash) -> crate::eng2::producer::ProducedBlock,
+) {
+    use crate::eng2::{producer, store::Store};
     use std::time::Instant;
 
     assert!(std::env::var_os("GITHUB_ACTIONS").is_none());
@@ -84,8 +169,8 @@ fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
         std::env::var_os("SIWORLD_RANDOMX_FIXTURE_DIR").expect("disposable local directory"),
     );
     assert!(path.is_absolute() && path.join("disposable-fixture").is_file());
-    let origin = path.join("origin");
-    let replica = path.join("replica");
+    let origin = path.join(format!("{name}-origin"));
+    let replica = path.join(format!("{name}-replica"));
     for directory in [&origin, &replica] {
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
@@ -97,15 +182,25 @@ fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
     }
     let state = snapshot::tests::bootstrap();
     let prior = state.chain.config.clone();
-    let config = crate::state::Config::asert_development(prior.network, 1, [255; 32], 1)
-        .unwrap()
-        .with_fund_wallets(prior.fund_allocation.unwrap(), prior.fund_verifying_keys)
-        .unwrap()
-        .with_siworld_randomx()
-        .unwrap();
+    let (config, governance) = if let Some(public) = public {
+        // A distinct easy-work genesis keeps this proof fixture entirely offline.
+        let mut config = public.config().clone();
+        config.genesis_timestamp = 1;
+        config.genesis_target = target;
+        (config, public.initial_governance().clone())
+    } else {
+        let config = crate::state::Config::asert_development(prior.network, 1, target, 1)
+            .unwrap()
+            .with_fund_wallets(prior.fund_allocation.unwrap(), prior.fund_verifying_keys)
+            .unwrap()
+            .with_siworld_randomx()
+            .unwrap();
+        (config, state.governance)
+    };
+    let network = config.network;
     let bytes = Genesis::seal_with_rule(
         config,
-        state.governance,
+        governance,
         FeeMode::LegacyMiner,
         crate::wire::SlotRule::PublicGenesis,
     )
@@ -130,7 +225,7 @@ fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
     let settings = crate::producer::MiningSettings {
         mode: crate::wire::RewardMode::Voyager,
         recipient: crate::wallet::WalletKeys::from_seed(
-            prior.network,
+            network,
             zeroize::Zeroizing::new([55; 32]),
             0,
         )
@@ -145,28 +240,14 @@ fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
         .unwrap();
     let preparation = Instant::now();
     let engine = producer_store.engine();
-    let mut work = producer::prepare(engine, slots, 301, &settings, None, Vec::new())
+    let work = producer::prepare(engine, slots, 301, &settings, None, Vec::new())
         .unwrap()
         .prove(&prover)
         .unwrap()
         .prepare_work(engine, &verifier)
         .unwrap();
     let search_start = Instant::now();
-    let block = loop {
-        assert!(search_start.elapsed() < Duration::from_secs(90));
-        match work.search(1).unwrap() {
-            Search::Found(block) => break block,
-            Search::Pending(next) => {
-                assert_eq!(
-                    next.next_nonce(),
-                    0,
-                    "the minimum-work fixture uses one nonce"
-                );
-                work = next;
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        }
-    };
+    let block = find_block(work, engine.genesis().id());
     let body_accepted = Instant::now();
     producer_store
         .append(&block.header, &block.body, &verifier)
@@ -193,7 +274,7 @@ fn randomx_real_block_is_admitted_by_independent_store_and_reopens() {
     assert_eq!(reopened.header(1).unwrap(), block.header);
     assert_eq!(reopened.engine().state().height(), 1);
     eprintln!(
-        "padding_ms={} template_ms={} cold_dataset_and_search_ms={} replica_validation_ms={} body_bytes={}",
+        "padding_ms={} template_ms={} search_ms={} replica_validation_ms={} body_bytes={}",
         (preparation - start).as_millis(),
         (search_start - preparation).as_millis(),
         (body_accepted - search_start).as_millis(),

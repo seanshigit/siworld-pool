@@ -23,6 +23,7 @@ pub(in super::super) enum Failure {
     WorkHead,
     WorkPrepare,
     WorkSearch,
+    PoolIpc,
     WorkProgress,
     HeaderPublish,
     CommitHead,
@@ -44,7 +45,11 @@ impl Failure {
             Self::PaddingPrepare | Self::PaddingProve | Self::PaddingInsert => "padding",
             Self::PrepareClock | Self::PrepareHead | Self::PrepareBlock(_) => "prepare",
             Self::ProveBlock => "prove",
-            Self::WorkHead | Self::WorkPrepare | Self::WorkSearch | Self::WorkProgress => "work",
+            Self::WorkHead
+            | Self::WorkPrepare
+            | Self::WorkSearch
+            | Self::PoolIpc
+            | Self::WorkProgress => "work",
             Self::HeaderPublish => "header",
             Self::CommitHead | Self::CommitBlock => "commit",
             Self::RewardWrite => "reward",
@@ -95,6 +100,7 @@ impl Failure {
             Self::WorkHead => "work_head_failed",
             Self::WorkPrepare => "work_preparation_failed",
             Self::WorkSearch => "work_search_failed",
+            Self::PoolIpc => "pool_mailbox_failed",
             Self::WorkProgress => "work_progress_failed",
             Self::HeaderPublish => "header_publication_failed",
             Self::CommitHead => "commit_head_failed",

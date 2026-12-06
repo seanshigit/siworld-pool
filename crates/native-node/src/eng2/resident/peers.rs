@@ -624,6 +624,7 @@ impl Backoff {
 fn session(
     mut peer: Peer<p2p::NativeTlsChannel>,
     initiator: bool,
+    connector: &Connector,
     shared: &Arc<Shared>,
     lane: Option<Lane>,
 ) -> Result<(), String> {
@@ -656,10 +657,20 @@ fn session(
         entry.diagnostic.initiator = initiator;
     }
     let mut sequence = network::Sequence::default();
+    // The public service repeatedly closed an eight-body pull partway through
+    // its last response. Use a shorter turn to leave room for control phases.
+    let limits = network::Limits {
+        blocks: if peer.mesh_version.is_some() {
+            4
+        } else {
+            ROUND_BLOCKS
+        },
+    };
     if initiator
         && peer
             .probe_lanes(sequence.next().map_err(|_| "peer sequence exhausted")?)
             .map_err(|_| "optional lane probe failed")?
+        && peer.mesh_version.is_none()
     {
         shared
             .network
@@ -669,6 +680,7 @@ fn session(
             .lane_supported
             .insert(fingerprint);
     }
+    let mut policy_round = 0;
     while !shared.cancel.is_cancelled() {
         let checkpoint_headers = shared
             .checkpoint_observer
@@ -681,9 +693,7 @@ fn session(
                 &mut peer,
                 &shared.owner,
                 &mut sequence,
-                network::Limits {
-                    blocks: ROUND_BLOCKS,
-                },
+                limits,
                 checkpoint_headers,
             )
         } else {
@@ -691,9 +701,7 @@ fn session(
                 &mut peer,
                 &shared.owner,
                 &mut sequence,
-                network::Limits {
-                    blocks: ROUND_BLOCKS,
-                },
+                limits,
                 || shared.network.begin_round(fingerprint),
                 checkpoint_headers,
             )
@@ -724,6 +732,43 @@ fn session(
             .network
             .observe_phase(fingerprint, 1, checkpoint.is_ok(), None, None);
         checkpoint?;
+        if peer.mesh_version.is_some() {
+            let roster_matches = {
+                let owner = shared
+                    .owner
+                    .lock()
+                    .map_err(|_| "resident owner lock poisoned")?;
+                let engine = owner.engine();
+                connector.mesh_policy_roster_matches(
+                    engine
+                        .state()
+                        .governance()
+                        .active_roster()
+                        .digest(engine.genesis().config().network),
+                )
+            };
+            if !roster_matches {
+                return Err("mesh_policy_roster_changed".into());
+            }
+            if policy_round == 0 {
+                connector
+                    .exchange_mesh_policy(&mut peer, initiator)
+                    .map_err(|error| {
+                        use super::super::connector::MeshPolicyError;
+                        match error {
+                            MeshPolicyError::Transport(_) => "mesh_policy_exchange_failed",
+                            MeshPolicyError::UnsupportedRevision(_) => {
+                                "mesh_policy_revision_unavailable"
+                            }
+                            MeshPolicyError::InvalidPolicy => {
+                                "mesh_policy_signature_or_limits_rejected"
+                            }
+                        }
+                        .to_string()
+                    })?;
+            }
+            policy_round = (policy_round + 1) % 16;
+        }
         let transactions = if initiator {
             super::super::transaction_exchange::initiate(&mut peer, &shared.owner)
         } else {
@@ -733,11 +778,17 @@ fn session(
             .network
             .observe_phase(fingerprint, 2, transactions.is_ok(), None, None);
         transactions.map_err(|_| "transaction peer phase failed")?;
+        let close = peer
+            .finish_mesh_round(initiator)
+            .map_err(|_| "mesh_round_finish_failed")?;
         // Only a complete block → checkpoint → transaction round refreshes
         // networking. A certificate alone can never manufacture readiness.
         shared
             .network
             .round(fingerprint, round.accepted, round.checked_head)?;
+        if close {
+            return Ok(());
+        }
         if initiator {
             for _ in 0..10 {
                 if shared.cancel.is_cancelled() {
@@ -933,6 +984,7 @@ fn spawn(
             session(
                 peer.map_err(|_| "peer authentication unavailable")?,
                 initiator,
+                &connector,
                 &shared,
                 lane,
             )
@@ -1008,8 +1060,9 @@ pub(super) fn run(
             while index < workers.len() {
                 if workers[index].handle.is_finished() {
                     let worker = workers.swap_remove(index);
-                    let stable = worker.started.elapsed() >= Duration::from_secs(60);
                     let result = worker.handle.join();
+                    let stable = worker.started.elapsed() >= Duration::from_secs(60)
+                        || matches!(result, Ok(Ok(())));
                     let code = match &result {
                         Ok(Ok(())) => "peer_worker_completed",
                         Err(_) => "peer_worker_panicked",
@@ -1025,6 +1078,17 @@ pub(super) fn run(
                                 "peer_round_discovery_unavailable"
                             }
                             "peer authentication unavailable" => "peer_authentication_unavailable",
+                            "mesh_policy_exchange_failed" => "mesh_policy_exchange_failed",
+                            "mesh_policy_revision_unavailable" => {
+                                "mesh_policy_revision_unavailable"
+                            }
+                            "mesh_policy_signature_or_limits_rejected" => {
+                                "mesh_policy_signature_or_limits_rejected"
+                            }
+                            "mesh_policy_roster_changed" => "mesh_policy_roster_changed",
+                            "mesh_round_finish_failed" => "mesh_round_finish_failed",
+                            "checkpoint peer phase failed" => "checkpoint_peer_phase_failed",
+                            "transaction peer phase failed" => "transaction_peer_phase_failed",
                             _ => "peer_worker_other_failure",
                         },
                     };

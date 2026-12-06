@@ -1,6 +1,7 @@
 //! Public receipt records bound to a caller-authenticated engineering-v2 header.
 //! This codec supplies neither chain selection nor wallet synchronization.
 use crate::{
+    eng2_governance::{FIXED_ISSUANCE_RULES, GovernanceState},
     fund_spend::FundSpend,
     issuance::IssuanceRecord,
     ranges::{MAX_COMPACT, RangeProof, Sparse},
@@ -42,8 +43,7 @@ impl Context {
         Self::from_genesis_with_governance_bytes(bytes, expected).map(|(context, _)| context)
     }
 
-    /// The governance bytes have been bound to the pin but are not decoded by
-    /// receipt exports, which only need the immutable context.
+    /// Returns the governance bytes authenticated by the genesis pin.
     pub(crate) fn from_genesis_with_governance_bytes(
         bytes: &[u8],
         expected: Hash,
@@ -83,8 +83,16 @@ impl Context {
         }
         let length =
             u32::from_le_bytes(bytes[end..prefix].try_into().expect("fixed length")) as usize;
-        if length != bytes.len() - prefix || &bytes[prefix..prefix + 8] != b"SWG2GOV2" {
+        let governance_bytes = &bytes[prefix..];
+        if length != governance_bytes.len() || &governance_bytes[..8] != b"SWG2GOV2" {
             return Err("wallet genesis governance framing rejected".into());
+        }
+        if config.public_economics() {
+            let governance = GovernanceState::decode_component(governance_bytes, config.network)?;
+            if governance.height() != 0 || governance.sequence() != 0 {
+                return Err("wallet public genesis governance context rejected".into());
+            }
+            Self::check_fixed_issuance(&config, &governance)?;
         }
         let profile = crate::proofs::protocol_profile_fingerprint();
         let mut hash = blake3::Hasher::new_derive_key(RULES_DOMAIN);
@@ -92,8 +100,11 @@ impl Context {
         hash.update(&config.encode_rules());
         hash.update(&profile);
         hash.update(&(length as u64).to_le_bytes());
-        hash.update(&bytes[prefix..]);
+        hash.update(governance_bytes);
         hash.update(RULES_SUFFIX);
+        if config.public_economics() {
+            hash.update(FIXED_ISSUANCE_RULES);
+        }
         hash.update(crate::state::ORDINARY_FEE_RULES);
         if slot_rule == SlotRule::PublicGenesis {
             hash.update(PUBLIC_GENESIS_RULES);
@@ -118,8 +129,21 @@ impl Context {
                 fee_mode: bytes[8],
                 slot_rule,
             },
-            &bytes[prefix..],
+            governance_bytes,
         ))
+    }
+    pub(crate) fn check_fixed_issuance(
+        config: &Config,
+        governance: &GovernanceState,
+    ) -> Result<(), String> {
+        if config.public_economics() {
+            let issuance = config
+                .issuance
+                .as_ref()
+                .ok_or("wallet fixed issuance policy is absent")?;
+            governance.validate_fixed_issuance_owner(&issuance.fee_owner)?;
+        }
+        Ok(())
     }
     pub fn slot_rule(&self) -> SlotRule {
         self.slot_rule

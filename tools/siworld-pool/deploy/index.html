@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="连接 SIWORLD 公测网的 RandomX 矿池，下载 Linux 矿工并查看接入方式。">
+  <title>SIWORLD 公测矿池</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+    body { margin: 0; }
+    main { max-width: 48rem; margin: 0 auto; padding: clamp(1.25rem, 6vw, 4rem); }
+    h1, h2 { line-height: 1.15; }
+    pre { padding: 1rem; overflow-x: auto; border: 1px solid GrayText; border-radius: .5rem; }
+    .block { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SIWORLD 公测矿池</h1>
+  <p>独立运营的 RandomX 公测矿池。第 186 块由本矿池产出并获公测网接纳。</p>
+  <p class="block"><code>8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306</code></p>
+  <h2>连接矿池</h2>
+  <p>准备完整的 <code>sivf1</code> 收款地址。此下载包适用于 x86-64 Linux 和 Python 3。</p>
+  <p><a href="/downloads/siworld-pool-miner-linux-amd64.tar.gz">下载 Linux 矿工</a> · <a href="/downloads/source.tar.gz">下载对应源码</a></p>
+  <pre><code>tar -xzf siworld-pool-miner-linux-amd64.tar.gz
+cd siworld-pool-miner-linux-amd64
+sha256sum -c SHA256SUMS
+./start.sh '你的完整 sivf1 收款地址'</code></pre>
+  <h2>奖励记录</h2>
+  <p>矿池记录已验证的公测份额。分配按每轮份额的工作量计算，奖励达到链上成熟高度且受签名检查点覆盖后，由运营方核对。</p>
+  <p><a href="https://siworld.io/mining.html">SIWORLD 官方挖矿说明</a></p>
+</main>
+</body>
+</html>

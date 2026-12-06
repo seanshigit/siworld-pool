@@ -1,6 +1,13 @@
 //! Canonical component-6 reconstruction with fixed network and allocation context.
 use super::*;
-const MAGIC: &[u8; 8] = b"SWG2FND1";
+use siworld_core::v1_economics::EconomicsRule;
+
+fn magic(rule: EconomicsRule) -> &'static [u8; 8] {
+    match rule {
+        EconomicsRule::Engineering => b"SWG2FND1",
+        EconomicsRule::PublicRandomX => b"SWG2FND2",
+    }
+}
 // At most one cohort per active credit height, with 32 member credits each.
 // This bound is derived from the full release horizon, not a smaller cohort cap.
 pub const MAX_COMPONENT_BYTES: usize = 8
@@ -39,7 +46,7 @@ impl<'a> Reader<'a> {
 impl FundLedger {
     pub fn canonical_component_bytes(&self) -> Result<Vec<u8>, String> {
         self.validate()?;
-        let mut out = MAGIC.to_vec();
+        let mut out = magic(self.allocation.rule()).to_vec();
         out.extend_from_slice(&self.network);
         out.extend_from_slice(&self.height.to_le_bytes());
         for value in [DIRECT_DELAY_BLOCKS, MONTH_BLOCKS, MONTHS] {
@@ -90,7 +97,7 @@ impl FundLedger {
         )?;
         let mut reader = Reader(bytes);
         require(
-            &reader.array::<8>()? == MAGIC,
+            &reader.array::<8>()? == magic(expected_allocation.rule()),
             "fund component version mismatch",
         )?;
         let network = reader.array()?;
@@ -115,7 +122,9 @@ impl FundLedger {
         for _ in 0..count {
             shares.push(u16::from_le_bytes(reader.array()?));
         }
-        let allocation = FundAllocation::new_bps(shares, team).map_err(|e| e.to_string())?;
+        let allocation =
+            FundAllocation::new_bps_with_rule(shares, team, expected_allocation.rule())
+                .map_err(|error| error.to_string())?;
         require(
             &allocation == expected_allocation,
             "fund immutable allocation mismatch",

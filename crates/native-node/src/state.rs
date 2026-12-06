@@ -10,8 +10,8 @@ use p3_field::{PrimeCharacteristicRing, PrimeField32};
 use siworld_core::pow::{self, Work};
 pub use siworld_core::v1_economics::RewardMode;
 use siworld_core::v1_economics::{
-    self as economics, EconomicsLedger, EconomicsParams, FundAccount, FundAllocation,
-    MAX_FUND_WALLETS, RewardAllocation,
+    self as economics, EconomicsLedger, EconomicsParams, EconomicsRule, FundAccount,
+    FundAllocation, MAX_FUND_WALLETS, RewardAllocation,
 };
 use std::collections::{BTreeSet, VecDeque};
 
@@ -124,6 +124,14 @@ impl Config {
     pub fn asert_half_life(&self) -> pow::AsertHalfLife {
         self.asert_half_life
     }
+    fn economics_rule(&self) -> EconomicsRule {
+        self.fund_allocation
+            .as_ref()
+            .map_or(EconomicsRule::Engineering, FundAllocation::rule)
+    }
+    pub fn public_economics(&self) -> bool {
+        self.economics_rule() == EconomicsRule::PublicRandomX
+    }
     /// Compressed timings are confined to explicit disposable fixture networks.
     pub fn with_economics(mut self, params: EconomicsParams) -> Result<Self, String> {
         params.validate().map_err(|e| e.to_string())?;
@@ -196,6 +204,12 @@ impl Config {
             return Err("compressed economic timings require an engineering fixture".into());
         }
         let randomx = self.pow_algorithm == pow::Algorithm::SiworldRandomX;
+        if self.public_economics() && !randomx {
+            return Err("public subsidy split requires a RandomX genesis".into());
+        }
+        if self.public_economics() && self.issuance.is_none() {
+            return Err("public economics requires a fixed issuance recipient".into());
+        }
         if randomx
             && (self.fixture
                 || self.pow_iterations != 0
@@ -268,17 +282,19 @@ impl Config {
         bytes[CONFIG_REVISION_OFFSET..CONFIG_REVISION_OFFSET + 4]
             .copy_from_slice(&revision.to_le_bytes());
         bytes[CONFIG_REVISION_OFFSET + 4..]
-            .copy_from_slice(&u32::from(economics::ECONOMICS_RULE_VERSION).to_le_bytes());
+            .copy_from_slice(&u32::from(self.economics_rule().version()).to_le_bytes());
         bytes
     }
     pub fn decode_rules(bytes: &[u8]) -> Result<Self, String> {
-        if bytes.len() != CONFIG_RULE_BYTES
-            || bytes[33] > 1
-            || bytes[CONFIG_REVISION_OFFSET + 4..]
-                != u32::from(economics::ECONOMICS_RULE_VERSION).to_le_bytes()
-        {
+        if bytes.len() != CONFIG_RULE_BYTES || bytes[33] > 1 {
             return Err("invalid engineering rule encoding".into());
         }
+        let economics_rule = EconomicsRule::from_version(u32::from_le_bytes(
+            bytes[CONFIG_REVISION_OFFSET + 4..]
+                .try_into()
+                .expect("fixed economics revision"),
+        ))
+        .ok_or("invalid economics rule revision")?;
         let revision = u32::from_le_bytes(
             bytes[CONFIG_REVISION_OFFSET..CONFIG_REVISION_OFFSET + 4]
                 .try_into()
@@ -293,7 +309,7 @@ impl Config {
         let team = usize::from(bytes[FUND_CONFIG_OFFSET + 1]);
         let policy_offset = ISSUANCE_CONFIG_OFFSET;
         if count > MAX_FUND_WALLETS
-            || (count == 0 && team != 0)
+            || (count == 0 && (team != 0 || economics_rule == EconomicsRule::PublicRandomX))
             || bytes[FUND_CONFIG_OFFSET + 2 + count * FUND_WALLET_BYTES..policy_offset]
                 .iter()
                 .any(|value| *value != 0)
@@ -337,7 +353,10 @@ impl Config {
             fund_allocation: if count == 0 {
                 None
             } else {
-                Some(FundAllocation::new_bps(basis_points, team).map_err(|e| e.to_string())?)
+                Some(
+                    FundAllocation::new_bps_with_rule(basis_points, team, economics_rule)
+                        .map_err(|e| e.to_string())?,
+                )
             },
             fund_verifying_keys,
             issuance: if bytes[policy_offset] == 0 {

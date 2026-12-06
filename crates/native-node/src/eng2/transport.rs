@@ -81,6 +81,10 @@ pub struct Peer<S> {
     propagation_streaming: bool,
     session: p2p::Session<S>,
     policy: Policy,
+    #[cfg(feature = "native-p2p")]
+    pub(super) mesh_version: Option<u16>,
+    #[cfg(all(feature = "native-p2p", any(feature = "eng2-runtime", test)))]
+    pub(super) mesh_policy_revision: u64,
     exact_blocks: Option<bool>,
     lanes: Option<bool>,
     initial_request: Option<(u64, Request)>,
@@ -113,6 +117,10 @@ impl<S: Read + Write> Peer<S> {
             propagation_streaming: propagation_profile(genesis),
             session,
             policy,
+            #[cfg(feature = "native-p2p")]
+            mesh_version: None,
+            #[cfg(all(feature = "native-p2p", any(feature = "eng2-runtime", test)))]
+            mesh_policy_revision: 0,
             exact_blocks: None,
             lanes: None,
             initial_request: None,
@@ -864,7 +872,6 @@ impl Peer<p2p::NativeTlsChannel> {
     }
     /// Retire the authenticated stream before starting a full application cycle
     /// that cannot fit within its unchanged wire, record or lifetime limits.
-    #[cfg(feature = "eng2-runtime")]
     pub(crate) fn ready_for_cycle(&self) -> bool {
         self.session.ready_for_cycle()
     }

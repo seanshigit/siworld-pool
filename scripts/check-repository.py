@@ -81,6 +81,27 @@ EXPLORER_FILES = {
     "tools/explorer/tests/frontend.test.mjs",
     "tools/explorer/tests/projection.test.mjs",
 }
+POOL_FILES = {
+    "tools/siworld-pool/README.md",
+    "tools/siworld-pool/deploy/index.html",
+    "tools/siworld-pool/deploy/install-edge.sh",
+    "tools/siworld-pool/deploy/install-private.sh",
+    "tools/siworld-pool/deploy/nginx.conf",
+    "tools/siworld-pool/deploy/publish-edge.sh",
+    "tools/siworld-pool/deploy/siworld-pool-gateway.service",
+    "tools/siworld-pool/deploy/siworld-pool-node.service",
+    "tools/siworld-pool/deploy/site.caddy",
+    "tools/siworld-pool/deploy/start-miner.sh",
+    "tools/siworld-pool/deploy/stop-node.sh",
+    "tools/siworld-pool/mine.py",
+    "tools/siworld-pool/pool.py",
+    "tools/siworld-pool/settle.py",
+    "tools/siworld-pool/test_end_to_end.py",
+    "tools/siworld-pool/test_mine.py",
+    "tools/siworld-pool/test_pool.py",
+    "tools/siworld-pool/test_settle.py",
+    "tools/siworld-pool/testnet-block-186.json",
+}
 PUBLIC_TEXT_ASSETS = {
     'crates/native-wallet-web/web/sdk/diagnostics.js',
     'crates/native-wallet-web/tests/diagnostics.test.mjs',
@@ -197,8 +218,8 @@ def allowed(path):
     if path.parts[0] == "scripts":
         return path.suffix == ".py" and (len(path.parts) == 2 or (len(path.parts) == 3 and path.parts[1] == "tests"))
     if path.parts[0] == "tools":
-        return name in EXPLORER_FILES or name in {
-            "tools/control-panel/memory_trend.py", "tools/control-panel/test_memory_trend.py"
+        return name in EXPLORER_FILES or name in POOL_FILES or name in {
+            "tools/control-panel/memory_trend.py", "tools/control-panel/test_memory_trend.py",
         }
     if name in {".github/audit-registry.json", ".github/repository-profile.json"}:
         return True
@@ -245,7 +266,7 @@ def main():
         except UnicodeError:
             errors.append(f"Expected UTF-8 text: {name}")
             continue
-        if NON_ENGLISH.search(name + content):
+        if name != "tools/siworld-pool/deploy/index.html" and NON_ENGLISH.search(name + content):
             errors.append(f"Non-English text: {name}")
         if re.search(r"(?:/Users/|/home/)[A-Za-z0-9_.-]+/", content):
             errors.append(f"Personal filesystem path: {name}")

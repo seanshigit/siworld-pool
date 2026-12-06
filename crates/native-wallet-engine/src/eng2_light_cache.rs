@@ -269,6 +269,7 @@ impl Eng2LightState {
                 if governance.height() != result.height() {
                     return Err("eng2 cached checkpoint governance height differs".into());
                 }
+                Context::check_fixed_issuance(result.context.config(), &governance)?;
                 Some(governance)
             };
             result.checkpoint_replay_required = match take(&mut input, 1)? {

@@ -21,6 +21,29 @@ fn single_credit_before(height: u64, credit: u64) -> FundLedger {
     ledger
 }
 #[test]
+fn public_fund_snapshot_restores_the_pinned_credit_rule() {
+    use siworld_core::v1_economics::{EconomicsRule, INITIAL_REWARD};
+
+    let allocation =
+        FundAllocation::new_bps_with_rule(vec![3_333, 6_667], 1, EconomicsRule::PublicRandomX)
+            .unwrap();
+    let mut original = FundLedger::new([7; 32], allocation.clone()).unwrap();
+    original.advance(1, INITIAL_REWARD).unwrap();
+    let bytes = original.canonical_component_bytes().unwrap();
+    assert_eq!(&bytes[..8], b"SWG2FND2");
+    let mut legacy_tag = bytes.clone();
+    legacy_tag[7] = b'1';
+    assert!(FundLedger::decode_component(&legacy_tag, [7; 32], &allocation).is_err());
+    let legacy = FundAllocation::new_bps(vec![3_333, 6_667], 1).unwrap();
+    assert!(FundLedger::decode_component(&bytes, [7; 32], &legacy).is_err());
+
+    let mut restored = FundLedger::decode_component(&bytes, [7; 32], &allocation).unwrap();
+    assert_eq!(restored, original);
+    restored.advance(2, INITIAL_REWARD).unwrap();
+    assert_eq!(restored.total_entitlement(), 814_685_882);
+}
+
+#[test]
 fn direct_half_unlocks_at_credit_plus_24_and_not_before() {
     let mut ledger = fixture();
     ledger.advance(1, 1010).unwrap();

@@ -697,6 +697,64 @@ fn issuance_fee_genesis_parameters_are_frozen_and_validated() {
     }
 }
 #[test]
+fn fixed_public_issuance_fee_roundtrips_and_keeps_fund_governance() {
+    let fixed = GovernanceState::new_with_issuance_fee(
+        [7; 32],
+        *pair(1).verification_key.as_ref(),
+        *pair(2).verification_key.as_ref(),
+        [3, 4, 5].map(|n| *pair(n).verification_key.as_ref()),
+        address(6),
+        vec![address(8)],
+        IssuanceFeeParameters {
+            initial_atoms: 5_000_000_000,
+            minimum_atoms: 5_000_000_000,
+            maximum_atoms: 5_000_000_000,
+        },
+    )
+    .unwrap();
+    let mut state =
+        GovernanceState::decode_component(&fixed.canonical_component_bytes().unwrap(), [7; 32])
+            .unwrap();
+    for action in [
+        ActionKind::ProposeIssuanceFee {
+            amount_atoms: 5_000_000_000,
+        },
+        ActionKind::ProposeDestination {
+            target: DestinationTarget::Fees,
+            address: Box::new(canonical_address(&address(9))),
+        },
+    ] {
+        assert!(
+            state
+                .apply_block(1, &[signed(1, action, &[SignerRole::Founder])])
+                .is_err()
+        );
+        assert_eq!(state, fixed);
+    }
+    let fund_address = Box::new(canonical_address(&address(9)));
+    let proposal = signed(
+        1,
+        ActionKind::ProposeDestination {
+            target: DestinationTarget::FundMember(0),
+            address: fund_address.clone(),
+        },
+        &[SignerRole::Founder],
+    );
+    let events = state.apply_block(1, &[proposal]).unwrap();
+    assert_eq!(events[0].effective_height, 4_033);
+    advance(&mut state, 4_033);
+    assert_eq!(state.issuance_fee_atoms(), 5_000_000_000);
+    assert_eq!(
+        canonical_address(state.active_fee_destination()),
+        canonical_address(fixed.active_fee_destination())
+    );
+    assert_eq!(
+        canonical_address(state.active_fund_destination(0).unwrap()),
+        *fund_address
+    );
+}
+
+#[test]
 fn issuance_fee_proposal_requires_founder_and_waits_exactly_4032_blocks() {
     let proposal = ActionKind::ProposeIssuanceFee {
         amount_atoms: 6_000_000_000,

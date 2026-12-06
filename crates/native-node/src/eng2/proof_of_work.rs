@@ -112,6 +112,11 @@ pub(super) struct MiningKeys {
 }
 
 impl MiningKeys {
+    #[cfg(all(unix, feature = "eng2-runtime"))]
+    pub(super) fn current(self) -> Hash {
+        self.current
+    }
+
     pub(super) fn for_template(
         genesis: Hash,
         header: &Header,

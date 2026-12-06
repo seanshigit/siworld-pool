@@ -21,6 +21,8 @@ use super::*;
 use crate::producer::MiningSettings;
 mod failure;
 mod padding;
+#[cfg(unix)]
+mod pool_ipc;
 mod request;
 pub(super) use failure::Failure;
 
@@ -167,6 +169,21 @@ fn continuous(
             .encode()
             .map_err(|_| Failure::ProverInit)?;
         crate::eng2::genesis::Genesis::decode(&encoded).map_err(|_| Failure::ProverInit)?
+    };
+    let pool_directory = std::env::var_os("SIWORLD_POOL_IPC_DIR");
+    let pool_enabled = pool_directory.is_some();
+    #[cfg(not(unix))]
+    if pool_enabled {
+        return Err(Failure::PoolIpc);
+    }
+    #[cfg(unix)]
+    let mut pool_ipc = if let Some(path) = pool_directory {
+        if proof_genesis.config().pow_algorithm() != siworld_core::pow::Algorithm::SiworldRandomX {
+            return Err(Failure::PoolIpc);
+        }
+        Some(pool_ipc::PoolIpc::open(Path::new(&path)).map_err(|_| Failure::PoolIpc)?)
+    } else {
+        None
     };
     let minimum_positions = proof_genesis.slot_rule().minimum();
     let mut prover = None;
@@ -376,7 +393,22 @@ fn continuous(
         shared
             .block_events
             .template_ready(work.header(), assembly_started.elapsed());
-        shared.phase("mining").map_err(|_| Failure::StatusUpdate)?;
+        #[cfg(unix)]
+        let mut pool_job = if let Some(ipc) = &mut pool_ipc {
+            let data = work
+                .pool_job(proof_genesis.id())
+                .map_err(|_| Failure::PoolIpc)?;
+            Some(ipc.publish(&data).map_err(|_| Failure::PoolIpc)?)
+        } else {
+            None
+        };
+        shared
+            .phase(if pool_enabled {
+                "pool_waiting"
+            } else {
+                "mining"
+            })
+            .map_err(|_| Failure::StatusUpdate)?;
         loop {
             padding.maintain(
                 shared,
@@ -409,12 +441,33 @@ fn continuous(
                 }
                 break;
             }
+            let work_cancelled = || {
+                cancelled()
+                    || shared.headers.waiting()
+                    || shared.headers.canonical_revision() != header_revision
+            };
+            #[cfg(unix)]
+            let (searched, attempts) = if let Some(job) = &pool_job {
+                if work_cancelled() {
+                    break;
+                }
+                let Some(nonce) = job.take_nonce().map_err(|_| Failure::PoolIpc)? else {
+                    std::thread::sleep(Duration::from_millis(100));
+                    continue;
+                };
+                let searched = work.pool_solution(nonce).map_err(|_| Failure::PoolIpc)?;
+                if work_cancelled() {
+                    (Batch::Cancelled, 1)
+                } else {
+                    (searched, 1)
+                }
+            } else {
+                work.search_parallel(search_workers, work_cancelled)
+                    .map_err(|_| Failure::WorkSearch)?
+            };
+            #[cfg(not(unix))]
             let (searched, attempts) = work
-                .search_parallel(search_workers, || {
-                    cancelled()
-                        || shared.headers.waiting()
-                        || shared.headers.canonical_revision() != header_revision
-                })
+                .search_parallel(search_workers, work_cancelled)
                 .map_err(|_| Failure::WorkSearch)?;
             progress(shared, attempts).map_err(|_| Failure::WorkProgress)?;
             match searched {
@@ -433,6 +486,8 @@ fn continuous(
                 }
                 Batch::Exhausted => return Err(Failure::WorkSearch),
                 Batch::Found(block) => {
+                    #[cfg(unix)]
+                    drop(pool_job.take());
                     if cancelled() {
                         break;
                     }
@@ -572,7 +627,8 @@ fn watch_rounds(shared: &Shared, stop: &p2p::Cancellation) {
     while !shared.cancel.is_cancelled() && !stop.is_cancelled() {
         let (new_alarm, stage, code) = match shared.production.lock() {
             Ok(mut status) => {
-                let expected = status.pow_expected && status.phase != "rehearsal_paused";
+                let expected = status.pow_expected
+                    && !matches!(status.phase, "rehearsal_paused" | "pool_waiting");
                 let last_pow = status.last_pow;
                 (
                     status.pow_watchdog.poll(Instant::now(), expected, last_pow),

@@ -1,7 +1,7 @@
 //! Immutable internal engineering genesis and explicit fee rules.
 
 use crate::{
-    eng2_governance::GovernanceState,
+    eng2_governance::{FIXED_ISSUANCE_RULES, GovernanceState},
     state::Config,
     wire::{
         CHECKPOINT_FORK_GENESIS_MAGIC, CHECKPOINT_FORK_GENESIS_RULES, Hash, LEGACY_GENESIS_MAGIC,
@@ -73,6 +73,16 @@ impl Genesis {
         {
             return Err("internal genesis governance context or membership differs".into());
         }
+        if governance.issuance_fee_parameters().is_fixed() != config.public_economics() {
+            return Err("issuance fee policy differs from genesis economics".into());
+        }
+        if config.public_economics() {
+            let issuance = config
+                .issuance
+                .as_ref()
+                .ok_or("missing public issuance policy")?;
+            governance.validate_fixed_issuance_owner(&issuance.fee_owner)?;
+        }
         let governance_bytes = governance.canonical_component_bytes()?;
         let mut hash = blake3::Hasher::new_derive_key("siworld eng2 internal immutable rules v1");
         hash.update(&[mode as u8]);
@@ -81,6 +91,9 @@ impl Genesis {
         hash.update(&(governance_bytes.len() as u64).to_le_bytes());
         hash.update(&governance_bytes);
         hash.update(b"native-header:2;execution-components:2;fund:direct24-month8766x48;governance:4032-roster24;issuance-fee:public-governed-destination-v1");
+        if config.public_economics() {
+            hash.update(FIXED_ISSUANCE_RULES);
+        }
         hash.update(crate::state::ORDINARY_FEE_RULES);
         if slot_rule == SlotRule::PublicGenesis {
             hash.update(PUBLIC_GENESIS_RULES);
@@ -210,6 +223,57 @@ impl Genesis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires the public testnet genesis fixture"]
+    fn public_testnet_genesis_binds_exact_rules_and_round_trips() {
+        use sha2::{Digest, Sha256};
+
+        let path = std::env::var_os("SIWORLD_PUBLIC_GENESIS_PATH").expect("public genesis path");
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(
+            crate::local::hex(&Sha256::digest(&bytes)),
+            "72e23f7f1e2dbd43174d3abb8e3db93a76188adab5d68ef797e9aa84486b228d"
+        );
+        let genesis = Genesis::decode(&bytes).unwrap();
+        assert_eq!(
+            crate::local::hex(&genesis.id()),
+            "38a0af36230754d4b5802e1743da29e4fe8cddec4dc252c0c4cb2307d74c8068"
+        );
+        assert_eq!(
+            crate::local::hex(&genesis.rules_commitment()),
+            "01e731cbaa81b1e7346e9934ddea53b602e6621f9b6c4e6402dbf3f3b748f166"
+        );
+        assert_eq!(genesis.encode().unwrap(), bytes);
+        let wallet =
+            crate::eng2::wallet_history::codec::Context::from_genesis(&bytes, genesis.id())
+                .unwrap();
+        assert_eq!(wallet.rules(), genesis.rules_commitment());
+        assert_eq!(wallet.config(), genesis.config());
+
+        let state = genesis.initial_state().unwrap();
+        let funds = genesis.config().fund_allocation.as_ref().unwrap();
+        let (economic, rewards) = state
+            .economics()
+            .prepare(1, crate::state::RewardMode::Voyager, funds)
+            .unwrap();
+        let mut development_fund = state.fund().clone();
+        development_fund.advance(1, 3_394_524_515).unwrap();
+        assert_eq!(development_fund.total_entitlement(), 407_342_941);
+        economic
+            .verify_fund_entitlement(development_fund.total_entitlement())
+            .unwrap();
+        assert_eq!(rewards.reward_notes[0].amount, 2_164_009_381);
+
+        let mut downgraded = bytes;
+        let end = 41 + crate::state::CONFIG_RULE_BYTES;
+        downgraded[end - 4..end].copy_from_slice(&3u32.to_le_bytes());
+        assert!(Genesis::decode(&downgraded).is_err());
+        assert!(
+            crate::eng2::wallet_history::codec::Context::from_genesis(&downgraded, genesis.id())
+                .is_err()
+        );
+    }
 
     #[test]
     fn genesis_and_wallet_pin_the_selected_asert_schedule() {

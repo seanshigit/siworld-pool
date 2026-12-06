@@ -1,0 +1,29 @@
+[Unit]
+Description=SIWORLD public testnet pool node
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=siworldpool
+Group=siworldpool
+StateDirectory=siworld-pool
+StateDirectoryMode=0700
+UMask=0077
+Environment=RAYON_NUM_THREADS=4
+Environment=SIWORLD_COMPOSITION_HIDING_WORKERS=2
+Environment=SIWORLD_POOL_IPC_DIR=/var/lib/siworld-pool/ipc
+ExecStart=/opt/siworld-pool/current/bin/siworld-eng2-node run /var/lib/siworld-pool/node /var/lib/siworld-pool/resident.json --expected-genesis 38a0af36230754d4b5802e1743da29e4fe8cddec4dc252c0c4cb2307d74c8068
+ExecStop=/opt/siworld-pool/current/deploy/stop-node.sh $MAINPID
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=100
+CPUQuota=600%
+MemoryMax=12G
+LimitNOFILE=4096
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

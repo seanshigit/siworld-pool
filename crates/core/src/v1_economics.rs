@@ -23,6 +23,25 @@ pub const MAX_FUND_WALLETS: usize = 32;
 pub const FUND_BASIS_POINTS: u16 = 10_000;
 /// Version 3 claims the pre-block Holder balance before adding block credits.
 pub const ECONOMICS_RULE_VERSION: u16 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u16)]
+pub enum EconomicsRule {
+    Engineering = ECONOMICS_RULE_VERSION,
+    PublicRandomX = 4,
+}
+impl EconomicsRule {
+    pub const fn from_version(version: u32) -> Option<Self> {
+        match version {
+            3 => Some(Self::Engineering),
+            4 => Some(Self::PublicRandomX),
+            _ => None,
+        }
+    }
+    pub const fn version(self) -> u16 {
+        self as u16
+    }
+}
 const DECAY_Q32: u64 = crate::params::DECAY_Q32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +144,7 @@ impl EconomicsParams {
     }
 }
 
-/// Exact wallet shares within the ten-percent subsidy fund allocation.
+/// Exact wallet shares within the genesis-selected subsidy fund allocation.
 /// There is no default count, ratio, key or address. Every wallet has an
 /// independent entitlement and expenditure budget. Key authentication belongs
 /// to the network configuration, outside this arithmetic interface.
@@ -133,9 +152,17 @@ impl EconomicsParams {
 pub struct FundAllocation {
     basis_points: Vec<u16>,
     team_index: usize,
+    rule: EconomicsRule,
 }
 impl FundAllocation {
     pub fn new_bps(basis_points: Vec<u16>, team_index: usize) -> Result<Self> {
+        Self::new_bps_with_rule(basis_points, team_index, EconomicsRule::Engineering)
+    }
+    pub fn new_bps_with_rule(
+        basis_points: Vec<u16>,
+        team_index: usize,
+        rule: EconomicsRule,
+    ) -> Result<Self> {
         if basis_points.is_empty()
             || basis_points.len() > MAX_FUND_WALLETS
             || team_index >= basis_points.len()
@@ -153,7 +180,11 @@ impl FundAllocation {
         Ok(Self {
             basis_points,
             team_index,
+            rule,
         })
+    }
+    pub const fn rule(&self) -> EconomicsRule {
+        self.rule
     }
     pub fn basis_points(&self) -> &[u16] {
         &self.basis_points
@@ -168,7 +199,10 @@ impl FundAllocation {
             .checked_mul(std::mem::size_of::<u16>())
     }
     pub fn credits(&self, subsidy: u64) -> Vec<u64> {
-        let total_fund = subsidy / 10;
+        let total_fund = match self.rule {
+            EconomicsRule::Engineering => subsidy / 10,
+            EconomicsRule::PublicRandomX => percent(subsidy, 12),
+        };
         let mut credits: Vec<_> = self
             .basis_points
             .iter()
@@ -323,8 +357,8 @@ fn percent(amount: u64, numerator: u64) -> u64 {
 }
 
 /// Allocate one subsidy by claiming the pre-block pool before crediting it.
-/// The fund receives floor(subsidy / 10), with wallet split residuals assigned
-/// to its configured team wallet. Other splits round down to the miner note.
+/// The genesis-selected fund share is credited first, with wallet split
+/// residuals assigned to its configured team wallet.
 pub fn allocate_reward(
     params: &EconomicsParams,
     funds: &FundAllocation,
@@ -565,7 +599,11 @@ impl EconomicsLedger {
     /// Stream every field, including future release schedules, into a caller's
     /// authenticated state encoding without allocating a second schedule copy.
     pub fn visit_encoding(&self, emit: &mut impl FnMut(&[u8])) {
-        emit(&ECONOMICS_RULE_VERSION.to_le_bytes());
+        let rule = self
+            .fund_allocation
+            .as_ref()
+            .map_or(EconomicsRule::Engineering, FundAllocation::rule);
+        emit(&rule.version().to_le_bytes());
         emit(&self.params.canonical_bytes());
         emit(&self.height.to_le_bytes());
         emit(&self.current_subsidy.to_le_bytes());

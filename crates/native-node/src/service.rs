@@ -1251,6 +1251,7 @@ fn active_run(status: &Value) -> Result<&str, String> {
                 | "preparing"
                 | "refilling"
                 | "mining"
+                | "pool_waiting"
                 | "committing"
                 | "networking"
                 | "stopping"

@@ -32,7 +32,10 @@ impl EconomicsLedger {
         }
         params.validate()?;
         let mut r = Reader(bytes);
-        if r.u16()? != ECONOMICS_RULE_VERSION || r.take::<56>()? != params.canonical_bytes() {
+        let rule = allocation
+            .as_ref()
+            .map_or(EconomicsRule::Engineering, FundAllocation::rule);
+        if r.u16()? != rule.version() || r.take::<56>()? != params.canonical_bytes() {
             return Err(EconomicsError::InvalidParameters);
         }
         let height = r.u64()?;

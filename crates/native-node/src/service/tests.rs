@@ -184,6 +184,19 @@ fn explicitly_requested_stop_file_cannot_stop_a_later_replacement_run() {
 }
 
 #[test]
+fn expected_run_stop_requests_shutdown_while_pool_waits() {
+    let directory = Directory::new();
+    let run_id = "a".repeat(64);
+    atomic_json(
+        &directory.0.join(STATUS_FILE),
+        &json!({"run_id": run_id, "phase": "pool_waiting"}),
+    )
+    .unwrap();
+    request_stop_expected(&directory.0, &run_id).unwrap();
+    assert!(stop_requested(&directory.0, &run_id).unwrap());
+}
+
+#[test]
 fn expected_run_stop_requires_an_active_export() {
     let directory = Directory::new();
     let run_id = "a".repeat(64);

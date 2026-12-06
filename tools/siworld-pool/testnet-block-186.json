@@ -1,0 +1,47 @@
+{
+  "network_id": "d38a665e4751c7cb6153ad56df86426303121524edca5158b8d60b4fc53b638f",
+  "genesis_id": "38a0af36230754d4b5802e1743da29e4fe8cddec4dc252c0c4cb2307d74c8068",
+  "source_revision": "e274cc9",
+  "height": 186,
+  "block_id": "8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306",
+  "winning_share_sequence": 1,
+  "native_events": [
+    {
+      "kind": "native-block-produced",
+      "event_unix_ms": 1796580238736,
+      "binary_sha256": "539d8538b31d0486989bb5d7d1b4a2039d712436894ff510f7a8f519f7e400fa"
+    },
+    {
+      "kind": "native-block-durably-accepted",
+      "event_unix_ms": 1796580239110,
+      "binary_sha256": "539d8538b31d0486989bb5d7d1b4a2039d712436894ff510f7a8f519f7e400fa"
+    }
+  ],
+  "first_public_verification_time": "2026-12-07T02:04:23+0800",
+  "wallet_services": [
+    {
+      "height": 186,
+      "tip": "8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306",
+      "endpoint": "https://wallet-api-1.siworld.io/api/v2/wallet",
+      "header_response_sha256": "884a22fac1d43afe9f94b285a1539cf0a544530e02f5d43046f38617a73e3c40"
+    },
+    {
+      "height": 186,
+      "tip": "8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306",
+      "endpoint": "https://wallet-api-2.siworld.io/api/v2/wallet",
+      "header_response_sha256": "884a22fac1d43afe9f94b285a1539cf0a544530e02f5d43046f38617a73e3c40"
+    },
+    {
+      "height": 186,
+      "tip": "8e7223dbf6c95d78211b13db4b8854e3980dffc4c3b946028ac16555d0163306",
+      "endpoint": "https://wallet-api-3.siworld.io/api/v2/wallet",
+      "header_response_sha256": "884a22fac1d43afe9f94b285a1539cf0a544530e02f5d43046f38617a73e3c40"
+    }
+  ],
+  "verified_at_following_head": {
+    "height": 187,
+    "tip": "085bf377e9c481fc73c58c37a586542c58f9027672e9309f15f65d99d31d0bd9",
+    "header_response_sha256": "75b9aad6644ba3c8710f4462320ac257fad6c78eb47de570d30e6d0dd71f2753"
+  },
+  "checkpoint_height_at_first_verification": 156
+}

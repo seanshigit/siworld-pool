@@ -34,6 +34,8 @@ pub mod historical;
 pub mod import;
 #[cfg(all(unix, feature = "eng2-runtime", feature = "eng2-rehearsal"))]
 pub mod isolated_production;
+#[cfg(all(feature = "native-p2p", any(feature = "eng2-runtime", test)))]
+mod mesh_policy;
 #[cfg(feature = "eng2-runtime")]
 pub(crate) mod native_pipeline;
 pub mod network;

@@ -864,3 +864,51 @@ fn fund_resource_accounting_charges_owned_vector_capacities() {
     ledger.fund_cohorts[0].credit.reserve_exact(1_000);
     assert!(ledger.logical_memory_bytes().unwrap() > previous);
 }
+
+#[test]
+fn public_randomx_subsidy_matches_the_published_voyager_and_holder_examples() {
+    let public =
+        FundAllocation::new_bps_with_rule(vec![7000, 3000], 1, EconomicsRule::PublicRandomX)
+            .unwrap();
+    let voyager = allocate_reward(
+        &EconomicsParams::production(),
+        &public,
+        1,
+        RewardMode::Voyager,
+        INITIAL_REWARD,
+        0,
+    )
+    .unwrap();
+    assert_eq!(voyager.fund_credit, [285_140_058, 122_202_883]);
+    assert_eq!(voyager.protocol_pool_credit, 101_835_735);
+    assert_eq!(voyager.miner_base, 2_885_345_839);
+    assert_eq!(voyager.burn, 144_267_291);
+    assert_eq!(voyager.mode_pool_credit, 577_069_167);
+    assert_eq!(voyager.reward_notes[0].amount, 2_164_009_381);
+    assert_eq!(voyager.reward_notes[0].unlock_height, 25);
+
+    let holder = allocate_reward(
+        &EconomicsParams::production(),
+        &public,
+        1,
+        RewardMode::Holder,
+        INITIAL_REWARD,
+        403_200_000_000,
+    )
+    .unwrap();
+    assert_eq!(holder.pool_payout, 100_000_000);
+    assert_eq!(holder.reward_notes[0].amount, 1_831_207_507);
+    assert_eq!(
+        holder.reward_notes[1..]
+            .iter()
+            .map(|note| note.amount)
+            .collect::<Vec<_>>(),
+        [288_534_583; 4]
+    );
+
+    let legacy = FundAllocation::new_bps(vec![7000, 3000], 1).unwrap();
+    assert_eq!(
+        legacy.credits(INITIAL_REWARD).iter().sum::<u64>(),
+        339_452_451
+    );
+}
