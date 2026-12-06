@@ -1,0 +1,116 @@
+name: SIWORLD pool miner builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows_arm_compat:
+        description: Run the Windows x64 package under Windows 11 ARM emulation
+        type: boolean
+        default: false
+  push:
+    branches:
+      - codex/siworld-pool-public
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: target/pool-miner-build
+  # Override the workspace's x86-64-v3 default for the portable package.
+  RUSTFLAGS: -C target-cpu=generic
+
+jobs:
+  build:
+    name: Build and smoke ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            extension: tar.gz
+          - platform: linux-arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            extension: tar.gz
+          - platform: macos-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            extension: tar.gz
+          - platform: macos-amd64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            extension: tar.gz
+          - platform: windows-amd64
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            extension: zip
+            executable_suffix: .exe
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Build pinned native tools and check RandomX vectors
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.target }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          rustup toolchain install
+          rustc -vV | tr -d '\r' | grep -Fx "host: $RUST_TARGET"
+          cargo test --release --locked --target "$RUST_TARGET" --manifest-path crates/randomx-pow/Cargo.toml --test pool_hash
+          cargo build --release --locked --target "$RUST_TARGET" --manifest-path crates/randomx-pow/Cargo.toml --bin siworld-pool-hash
+          cargo build --release --locked --target "$RUST_TARGET" --manifest-path crates/native-wallet-core/Cargo.toml --bin siworld-address
+      - name: Package and test the archived launcher against one local fixture share
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          RUST_TARGET: ${{ matrix.target }}
+          EXTENSION: ${{ matrix.extension }}
+          SUFFIX: ${{ matrix.executable_suffix }}
+        run: |
+          binaries="$CARGO_TARGET_DIR/$RUST_TARGET/release"
+          archive="target/pool-miner-dist/siworld-pool-miner-$PLATFORM.$EXTENSION"
+          python -B tools/siworld-pool/package-miner.py "$PLATFORM" "$binaries/siworld-pool-hash$SUFFIX" target/pool-miner-dist
+          python -B tools/siworld-pool/smoke-miner.py "$archive" --address-cli "$binaries/siworld-address$SUFFIX"
+          if [[ "$PLATFORM" == windows-* ]]; then
+            python -B -m unittest discover -s tools/siworld-pool -p test_mine.py
+          else
+            SIWORLD_TEST_HASH_CLI="$binaries/siworld-pool-hash" SIWORLD_TEST_ADDRESS_CLI="$binaries/siworld-address" \
+              python -B -m unittest discover -s tools/siworld-pool
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: siworld-pool-miner-${{ matrix.platform }}
+          path: target/pool-miner-dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-arm-compat:
+    name: Optional Windows 11 ARM emulation smoke
+    needs: build
+    if: github.event_name == 'push' || inputs.windows_arm_compat
+    continue-on-error: true
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+          architecture: x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: siworld-pool-miner-windows-amd64
+          path: target/pool-miner-dist
+      - name: Test the unchanged Windows x64 archive under emulation
+        run: python -B tools/siworld-pool/smoke-miner.py target/pool-miner-dist/siworld-pool-miner-windows-amd64.zip

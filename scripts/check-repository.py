@@ -87,15 +87,21 @@ POOL_FILES = {
     "tools/siworld-pool/deploy/install-edge.sh",
     "tools/siworld-pool/deploy/install-private.sh",
     "tools/siworld-pool/deploy/nginx.conf",
+    "tools/siworld-pool/deploy/pool-hero.webp",
     "tools/siworld-pool/deploy/publish-edge.sh",
     "tools/siworld-pool/deploy/siworld-pool-gateway.service",
     "tools/siworld-pool/deploy/siworld-pool-node.service",
     "tools/siworld-pool/deploy/site.caddy",
     "tools/siworld-pool/deploy/start-miner.sh",
     "tools/siworld-pool/deploy/stop-node.sh",
+    "tools/siworld-pool/launch.py",
     "tools/siworld-pool/mine.py",
+    "tools/siworld-pool/package-miner.py",
     "tools/siworld-pool/pool.py",
     "tools/siworld-pool/settle.py",
+    "tools/siworld-pool/smoke-miner.py",
+    "tools/siworld-pool/start.cmd",
+    "tools/siworld-pool/start.sh",
     "tools/siworld-pool/test_end_to_end.py",
     "tools/siworld-pool/test_mine.py",
     "tools/siworld-pool/test_pool.py",
@@ -260,6 +266,11 @@ def main():
             errors.append(f"Expected a regular file: {name}")
             continue
         if name in PUBLIC_ARTIFACTS and path.suffix != ".json":
+            continue
+        if name == "tools/siworld-pool/deploy/pool-hero.webp":
+            asset = path.read_bytes()
+            if asset[:4] != b"RIFF" or asset[8:12] != b"WEBP":
+                errors.append(f"Expected a WebP image: {name}")
             continue
         try:
             content = path.read_text(encoding="utf-8")
