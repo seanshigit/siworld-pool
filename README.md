@@ -3,7 +3,7 @@
 An independently operated RandomX mining pool for the SIWORLD v4 public testnet. The first pool block, height 186, was verified through all three official wallet services before public launch.
 
 - [Join the public pool](https://siworld-pool.192-238-240-212.sslip.io/)
-- [Download the Linux x86-64 miner](https://github.com/seanshigit/siworld-pool/releases)
+- [Download miners for Windows, macOS, and Linux](https://github.com/seanshigit/siworld-pool/releases)
 - [Read the pool and operator documentation](tools/siworld-pool/README.md)
 - [Review the height-186 acceptance record](tools/siworld-pool/testnet-block-186.json)
 
