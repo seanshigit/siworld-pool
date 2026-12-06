@@ -2951,7 +2951,7 @@ dependencies = [
  "libcrux-ml-kem",
  "libcrux-sha3",
  "libp2p-core",
- "num-bigint 0.4.8",
+ "num-bigint 0.5.1",
  "p3-air",
  "p3-batch-stark",
  "p3-challenger",
