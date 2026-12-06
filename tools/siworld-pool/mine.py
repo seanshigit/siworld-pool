@@ -100,6 +100,7 @@ def fast_worker(executable, threads):
         yield None
     else:
         with hash_process([executable, "worker", str(threads)], stdin=subprocess.PIPE) as process:
+            process.stdin.reconfigure(newline="\n")
             yield process
 
 

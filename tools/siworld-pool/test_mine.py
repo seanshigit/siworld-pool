@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, call, patch
 from urllib.error import HTTPError, URLError
 
-from mine import light_nonces, main, mine_jobs, post
+from mine import fast_worker, light_nonces, main, mine_jobs, post
 
 
 URL = "https://pool.example"
@@ -33,6 +33,14 @@ def http_error(code, reason):
 
 
 class MinerTest(unittest.TestCase):
+    def test_fast_worker_uses_lf_on_every_platform(self):
+        process = Mock()
+        with patch('mine.hash_process') as start:
+            start.return_value.__enter__.return_value = process
+            with fast_worker('siworld-pool-hash', 2) as worker:
+                self.assertIs(worker, process)
+                process.stdin.reconfigure.assert_called_once_with(newline="\n")
+
     def test_client_import_does_not_load_unix_gateway(self):
         script = '''
 import builtins

@@ -62,6 +62,7 @@ jobs:
         env:
           RUST_TARGET: ${{ matrix.target }}
           MACOSX_DEPLOYMENT_TARGET: "11.0"
+          RUSTFLAGS: ${{ startsWith(matrix.platform, 'windows') && '-C target-cpu=generic -C target-feature=+crt-static' || '-C target-cpu=generic' }}
         run: |
           rustup toolchain install
           rustc -vV | tr -d '\r' | grep -Fx "host: $RUST_TARGET"
@@ -81,6 +82,7 @@ jobs:
           python -B tools/siworld-pool/package-miner.py "$PLATFORM" "$binaries/siworld-pool-hash$SUFFIX" target/pool-miner-dist
           python -B tools/siworld-pool/smoke-miner.py "$archive" --address-cli "$binaries/siworld-address$SUFFIX"
           if [[ "$PLATFORM" == windows-* ]]; then
+            python -B tools/siworld-pool/smoke-miner.py "$archive" --fast-threads 2
             python -B -m unittest discover -s tools/siworld-pool -p test_mine.py
           else
             SIWORLD_TEST_HASH_CLI="$binaries/siworld-pool-hash" SIWORLD_TEST_ADDRESS_CLI="$binaries/siworld-address" \

@@ -77,6 +77,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--address-cli", type=Path)
+    parser.add_argument("--fast-threads", type=int)
     args = parser.parse_args()
     if args.address_cli:
         encoded = subprocess.check_output(
@@ -92,10 +93,10 @@ def main():
         directory = Path(temporary)
         unpack(args.archive, directory, launcher, binary)
         digest = subprocess.check_output(
-            [directory / binary], text=True, timeout=30,
-            input=f"{JOB['epoch_key']} {JOB['id']} {JOB['nonce_start']}\n",
+            [directory / binary], timeout=30,
+            input=f"{JOB['epoch_key']} {JOB['id']} {JOB['nonce_start']}\n".encode("ascii"),
         )
-        if digest != DIGEST + "\n":
+        if digest != (DIGEST + "\n").encode("ascii"):
             raise ValueError("Packaged RandomX executable failed the known vector.")
         with HTTPServer(("127.0.0.1", 0), Fixture) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
@@ -104,9 +105,11 @@ def main():
                 command = [str(directory / launcher)]
                 if windows:
                     command[:0] = [os.environ.get("COMSPEC", "cmd.exe"), "/D", "/C", "call"]
+                command += [ADDRESS, "--url", f"http://127.0.0.1:{server.server_port}", "--once"]
+                if args.fast_threads is not None:
+                    command += ["--fast-threads", str(args.fast_threads)]
                 output = subprocess.check_output(
-                    [*command, ADDRESS, "--url", f"http://127.0.0.1:{server.server_port}", "--once"],
-                    text=True, timeout=45,
+                    command, text=True, timeout=210 if args.fast_threads is not None else 45,
                 )
                 if json.loads(output) != SHARE or Fixture.calls != ["/v1/job", "/v1/share"]:
                     raise ValueError("Packaged launcher did not accept exactly one fixture share.")
