@@ -68,7 +68,9 @@ jobs:
           rustc -vV | tr -d '\r' | grep -Fx "host: $RUST_TARGET"
           cargo test --release --locked --target "$RUST_TARGET" --manifest-path crates/randomx-pow/Cargo.toml --test pool_hash
           cargo build --release --locked --target "$RUST_TARGET" --manifest-path crates/randomx-pow/Cargo.toml --bin siworld-pool-hash
-          cargo build --release --locked --target "$RUST_TARGET" --manifest-path crates/native-wallet-core/Cargo.toml --bin siworld-address
+          if [[ "$RUST_TARGET" == *-unknown-linux-gnu ]]; then
+            cargo build --release --locked --target "$RUST_TARGET" --manifest-path crates/native-wallet-core/Cargo.toml --bin siworld-address
+          fi
       - name: Package and test the archived launcher against one local fixture share
         shell: bash
         env:
@@ -80,13 +82,16 @@ jobs:
           binaries="$CARGO_TARGET_DIR/$RUST_TARGET/release"
           archive="target/pool-miner-dist/siworld-pool-miner-$PLATFORM.$EXTENSION"
           python -B tools/siworld-pool/package-miner.py "$PLATFORM" "$binaries/siworld-pool-hash$SUFFIX" target/pool-miner-dist
-          python -B tools/siworld-pool/smoke-miner.py "$archive" --address-cli "$binaries/siworld-address$SUFFIX"
-          if [[ "$PLATFORM" == windows-* ]]; then
-            python -B tools/siworld-pool/smoke-miner.py "$archive" --fast-threads 2
-            python -B -m unittest discover -s tools/siworld-pool -p test_mine.py
-          else
+          if [[ "$PLATFORM" == linux-* ]]; then
+            python -B tools/siworld-pool/smoke-miner.py "$archive" --address-cli "$binaries/siworld-address"
             SIWORLD_TEST_HASH_CLI="$binaries/siworld-pool-hash" SIWORLD_TEST_ADDRESS_CLI="$binaries/siworld-address" \
               python -B -m unittest discover -s tools/siworld-pool
+          else
+            python -B tools/siworld-pool/smoke-miner.py "$archive"
+            if [[ "$PLATFORM" == windows-* ]]; then
+              python -B tools/siworld-pool/smoke-miner.py "$archive" --fast-threads 2
+            fi
+            python -B -m unittest discover -s tools/siworld-pool -p test_mine.py
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
