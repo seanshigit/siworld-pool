@@ -12,10 +12,16 @@ from unittest.mock import Mock, call, patch
 from urllib.error import HTTPError, URLError
 
 from mine import light_nonces, main, mine_jobs, post
-from test_pool import ADDRESS_A, GENESIS, HEADER, KEY, NETWORK, NETWORK_TARGET, TARGET
 
 
 URL = "https://pool.example"
+NETWORK = "11" * 32
+GENESIS = "22" * 32
+HEADER = "33" * 32
+KEY = "44" * 32
+TARGET = "80" + "00" * 31
+NETWORK_TARGET = "40" + "00" * 31
+ADDRESS_A = "sivf1" + "a" * 2037
 
 
 def response(payload):
