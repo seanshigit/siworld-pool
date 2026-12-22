@@ -45,7 +45,7 @@ rand = { version = "0.10.3", default-features = false, features = ["std_rng"] }
 siworld-bench-common = { path = "crates/bench-stark/common" }
 siworld-bench-plonky3 = { path = "crates/bench-stark/plonky3" }
 libcrux-ml-kem = { version = "0.0.11", default-features = false, features = ["mlkem768"] }
-libcrux-ml-dsa = { version = "0.0.11", default-features = false, features = ["mldsa65"] }
+libcrux-ml-dsa = { version = "0.0.12", default-features = false, features = ["mldsa65"] }
 futures = "0.3"
 libp2p = { version = "0.57.1", default-features = false, features = ["tokio", "tcp", "dns", "noise", "yamux", "request-response", "macros"] }
 primitive-types = { version = "0.14", default-features = false }
