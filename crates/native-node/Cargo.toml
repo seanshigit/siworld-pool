@@ -103,7 +103,7 @@ blake3 = { version = "1.8.3", features = ["zeroize"] }
 libcrux-ml-dsa = { version = "=0.0.11", default-features = false, features = ["mldsa65"] }
 libcrux-ml-kem = { version = "=0.0.11", default-features = false, features = ["mlkem768"] }
 libcrux-sha3 = "=0.0.11"
-num-bigint = "=0.4.8"
+num-bigint = "=0.5.1"
 chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }
 sha2 = "=0.10.9"
 getrandom = "0.4"
